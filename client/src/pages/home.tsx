@@ -123,10 +123,15 @@ export default function Home() {
   const calculatedRentalFee = calculatedHours * 450;
   const calculatedEntranceFee = watchedNumberOfPlayers * 25; // 25 per player
 
-  // Auto-update total hours when times change
+  // Auto-update calculated values when dependencies change
   useEffect(() => {
     form.setValue("totalHours", calculatedHours);
-  }, [watchedFromTime, watchedEndTime, calculatedHours, form]);
+    form.setValue("totalRentalFee", calculatedRentalFee.toString());
+  }, [watchedFromTime, watchedEndTime, calculatedHours, calculatedRentalFee, form]);
+
+  useEffect(() => {
+    form.setValue("totalEntranceFee", calculatedEntranceFee.toString());
+  }, [watchedNumberOfPlayers, calculatedEntranceFee, form]);
 
   const createBookingMutation = useMutation({
     mutationFn: (data: InsertBooking) => apiRequest("POST", "/api/bookings", data),
