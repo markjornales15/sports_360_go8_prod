@@ -25,7 +25,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Calendar, Plus, Clock, Users, DollarSign, ChevronLeft, ChevronRight, CalendarDays, Edit, X, Trash2, ArrowUpDown } from "lucide-react";
+import { Calendar, Plus, Clock, Users, DollarSign, ChevronLeft, ChevronRight, CalendarDays, Edit, X, Trash2, ArrowUpDown, Settings } from "lucide-react";
+import { Link, useLocation } from "wouter";
 import { format, addDays, subDays } from "date-fns";
 import { queryClient } from "@/lib/queryClient";
 import { apiRequest } from "@/lib/queryClient";
@@ -470,14 +471,22 @@ export default function Home() {
               <p className="text-muted-foreground">Manage your court bookings and track revenue</p>
             </div>
           </div>
-          <Button 
-            className="gap-2" 
-            data-testid="button-new-booking"
-            onClick={openCreateModal}
-          >
-            <Plus className="h-4 w-4" />
-            New Booking
-          </Button>
+          <div className="flex items-center gap-3">
+            <Link href="/users">
+              <Button variant="outline" className="gap-2" data-testid="button-user-management">
+                <Settings className="h-4 w-4" />
+                User Management
+              </Button>
+            </Link>
+            <Button 
+              className="gap-2" 
+              data-testid="button-new-booking"
+              onClick={openCreateModal}
+            >
+              <Plus className="h-4 w-4" />
+              New Booking
+            </Button>
+          </div>
         </div>
 
         {/* Date Navigation */}

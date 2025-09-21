@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Plus, Pencil, RotateCcw, Ban, Trash2 } from "lucide-react";
+import { Plus, Pencil, RotateCcw, Ban, Trash2, Home } from "lucide-react";
+import { Link } from "wouter";
 
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { insertUserSchema, updateUserSchema, resetPasswordSchema, USER_ROLES, USER_STATUS } from "@shared/schema";
@@ -242,9 +243,17 @@ export default function UserManagement() {
   return (
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">User Management</h1>
-          <p className="text-muted-foreground">Manage user accounts, roles, and permissions</p>
+        <div className="flex items-center gap-4">
+          <Link href="/">
+            <Button variant="outline" size="sm" data-testid="button-back-to-dashboard">
+              <Home className="h-4 w-4 mr-2" />
+              Back to Dashboard
+            </Button>
+          </Link>
+          <div>
+            <h1 className="text-3xl font-bold">User Management</h1>
+            <p className="text-muted-foreground">Manage user accounts, roles, and permissions</p>
+          </div>
         </div>
         
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
