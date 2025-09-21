@@ -151,18 +151,18 @@ export default function CalendarView({ selectedDate, onEditBooking, onAddBooking
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto">
-          <div className="min-w-[800px]">
-            {/* Single unified table with header and body */}
-            <table className="w-full border-separate border-spacing-1">
+          <div className="min-w-[1200px]">
+            {/* Enhanced table with better proportions */}
+            <table className="w-full border-separate border-spacing-2">
               <thead>
                 <tr>
-                  <th className="h-10 w-20 text-center font-medium text-sm bg-muted rounded border">
+                  <th className="h-12 w-24 text-center font-semibold text-sm bg-muted rounded-lg border-2 border-border/20 shadow-sm">
                     Time
                   </th>
                   {courts.map(court => (
                     <th
                       key={court}
-                      className="h-10 text-center font-medium text-sm bg-muted rounded border"
+                      className="h-12 w-40 text-center font-semibold text-sm bg-muted rounded-lg border-2 border-border/20 shadow-sm"
                       data-testid={`header-court-${court}`}
                     >
                       {court}
@@ -173,9 +173,9 @@ export default function CalendarView({ selectedDate, onEditBooking, onAddBooking
               <tbody>
                 {timeSlots.map(time => (
                   <tr key={time}>
-                    {/* Time column */}
+                    {/* Enhanced time column */}
                     <td 
-                      className="h-16 w-20 text-center text-xs font-medium bg-muted/50 rounded border"
+                      className="h-20 w-24 text-center text-sm font-semibold bg-muted/30 rounded-lg border-2 border-border/10 shadow-sm"
                       data-testid={`time-slot-${time}`}
                     >
                       {formatTimeForDisplay(time)}
@@ -200,13 +200,14 @@ export default function CalendarView({ selectedDate, onEditBooking, onAddBooking
                           key={cellKey}
                           rowSpan={rowSpan}
                           colSpan={colSpan}
-                          className={`border rounded-md p-1 text-xs transition-all hover:border-primary/50 relative group ${
+                          className={`h-20 w-40 border-2 rounded-lg p-2 text-xs transition-all duration-300 hover:border-primary/60 hover:shadow-md relative group ${
                             booking 
-                              ? RENTAL_TYPE_COLORS[booking.rentalType as keyof typeof RENTAL_TYPE_COLORS]
-                              : "border-border bg-background hover:bg-muted/50"
+                              ? RENTAL_TYPE_COLORS[booking.rentalType as keyof typeof RENTAL_TYPE_COLORS] + " shadow-sm"
+                              : "border-border/20 bg-background hover:bg-muted/30 hover:border-primary/30"
                           }`}
                           style={{
-                            verticalAlign: 'top'
+                            verticalAlign: 'top',
+                            minHeight: '80px'
                           }}
                           data-testid={`cell-${time}-${court}`}
                         >
