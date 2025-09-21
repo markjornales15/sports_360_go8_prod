@@ -175,10 +175,11 @@ export default function Home() {
       renterName: "",
       numberOfPlayers: 2,
       totalRentalFee: "400",
-      totalEntranceFee: "0",
+      totalEntranceFee: "100",
       regularPaddleQty: 0,
       brandedPaddleQty: 0,
       lockerQty: 0,
+      totalAmountToPay: "500",
       paymentStatus: "Pending",
       paymentMethod: "Cash",
       referenceNo: "",
@@ -196,6 +197,10 @@ export default function Home() {
   const watchedRegularPaddleQty = form.watch("regularPaddleQty");
   const watchedBrandedPaddleQty = form.watch("brandedPaddleQty");
   const watchedLockerQty = form.watch("lockerQty");
+  
+  // Watch for manual changes in fee fields
+  const watchedTotalRentalFee = form.watch("totalRentalFee");
+  const watchedTotalEntranceFee = form.watch("totalEntranceFee");
 
   // Helper function to calculate rental fee based on rental type and time
   const calculateRentalFee = (rentalType: string, fromTime: string, endTime: string, hours: number): number => {
@@ -207,7 +212,9 @@ export default function Home() {
 
   // Helper function to calculate entrance fee based on rental type and time
   const calculateEntranceFee = (rentalType: string, fromTime: string, endTime: string, numberOfPlayers: number): number => {
-    if (rentalType === "Open Play") {
+    if (rentalType === "Court Rental") {
+      return numberOfPlayers * 50; // 50 per player for Court Rental
+    } else if (rentalType === "Open Play") {
       const fromMinutes = timeToMinutes(fromTime);
       let endMinutes = timeToMinutes(endTime);
       
@@ -239,7 +246,7 @@ export default function Home() {
     } else if (rentalType === "Private Coaching") {
       return numberOfPlayers * 750; // 750 per player
     }
-    return 0; // No entrance fee for Court Rental
+    return 0;
   };
 
   // Auto-calculate values based on current form state
@@ -258,8 +265,10 @@ export default function Home() {
   // Calculate total of additional rental items
   const totalAdditionalFees = calculatedRegularPaddleFee + calculatedBrandedPaddleFee + calculatedLockerFee;
   
-  // Calculate total amount to pay (rental fee + entrance fee + additional items) (ensure no NaN values)
-  const totalAmountToPay = (calculatedRentalFee || 0) + (calculatedEntranceFee || 0) + totalAdditionalFees;
+  // Calculate total amount to pay - use manual values if available, otherwise use calculated
+  const currentRentalFee = parseFloat(watchedTotalRentalFee || "0") || calculatedRentalFee || 0;
+  const currentEntranceFee = parseFloat(watchedTotalEntranceFee || "0") || calculatedEntranceFee || 0;
+  const totalAmountToPay = currentRentalFee + currentEntranceFee + totalAdditionalFees;
 
   // Auto-update calculated values when dependencies change
   useEffect(() => {
@@ -270,6 +279,11 @@ export default function Home() {
   useEffect(() => {
     form.setValue("totalEntranceFee", calculatedEntranceFee.toString());
   }, [watchedFromTime, watchedEndTime, watchedRentalType, watchedNumberOfPlayers, calculatedEntranceFee, form]);
+
+  // Auto-update total amount to pay whenever any fee fields change
+  useEffect(() => {
+    form.setValue("totalAmountToPay", totalAmountToPay.toString());
+  }, [totalAmountToPay, form]);
 
   const createBookingMutation = useMutation({
     mutationFn: (data: InsertBooking) => apiRequest("POST", "/api/bookings", data),
@@ -338,8 +352,12 @@ export default function Home() {
       totalHours: 1,
       renterName: "",
       numberOfPlayers: 2,
-      totalRentalFee: "450",
+      totalRentalFee: "400",
       totalEntranceFee: "100",
+      regularPaddleQty: 0,
+      brandedPaddleQty: 0,
+      lockerQty: 0,
+      totalAmountToPay: "500",
       paymentStatus: "Pending",
       paymentMethod: "Cash",
       referenceNo: "",
@@ -364,6 +382,10 @@ export default function Home() {
       numberOfPlayers: booking.numberOfPlayers,
       totalRentalFee: booking.totalRentalFee,
       totalEntranceFee: booking.totalEntranceFee,
+      regularPaddleQty: booking.regularPaddleQty || 0,
+      brandedPaddleQty: booking.brandedPaddleQty || 0,
+      lockerQty: booking.lockerQty || 0,
+      totalAmountToPay: booking.totalAmountToPay || "0",
       paymentStatus: booking.paymentStatus,
       paymentMethod: booking.paymentMethod,
       referenceNo: booking.referenceNo || "",
@@ -398,10 +420,11 @@ export default function Home() {
       renterName: "",
       numberOfPlayers: 2,
       totalRentalFee: "400",
-      totalEntranceFee: "0",
+      totalEntranceFee: "100",
       regularPaddleQty: 0,
       brandedPaddleQty: 0,
       lockerQty: 0,
+      totalAmountToPay: "500",
       paymentStatus: "Pending",
       paymentMethod: "Cash",
       referenceNo: "",
