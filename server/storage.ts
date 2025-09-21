@@ -18,6 +18,7 @@ export interface IStorage {
   createBooking(booking: InsertBooking): Promise<Booking>;
   updateBooking(id: string, booking: Partial<InsertBooking>): Promise<Booking | undefined>;
   deleteBooking(id: string): Promise<boolean>;
+  checkBookingConflicts(date: string, fromTime: string, endTime: string, courtNumbers: string[], excludeId?: string): Promise<Booking[]>;
 }
 
 // MemStorage class removed - using DatabaseStorage with PostgreSQL
@@ -78,6 +79,42 @@ export class DatabaseStorage implements IStorage {
       .where(eq(bookings.id, id))
       .returning();
     return result.length > 0;
+  }
+
+  async checkBookingConflicts(date: string, fromTime: string, endTime: string, courtNumbers: string[], excludeId?: string): Promise<Booking[]> {
+    // Get all bookings for the same date
+    const existingBookings = await this.getBookingsByDate(date);
+    
+    // Filter out the booking being updated (if excludeId is provided)
+    const relevantBookings = excludeId 
+      ? existingBookings.filter(booking => booking.id !== excludeId)
+      : existingBookings;
+    
+    // Check for conflicts
+    const conflicts = relevantBookings.filter(booking => {
+      // Check if courts overlap
+      const courtsOverlap = booking.courtNumbers.some(court => courtNumbers.includes(court));
+      if (!courtsOverlap) return false;
+      
+      // Check if times overlap
+      // Convert times to minutes for easier comparison
+      const newStart = this.timeToMinutes(fromTime);
+      const newEnd = this.timeToMinutes(endTime);
+      const existingStart = this.timeToMinutes(booking.fromTime);
+      const existingEnd = this.timeToMinutes(booking.endTime);
+      
+      // Times overlap if: new starts before existing ends AND new ends after existing starts
+      const timesOverlap = newStart < existingEnd && newEnd > existingStart;
+      
+      return timesOverlap;
+    });
+    
+    return conflicts;
+  }
+  
+  private timeToMinutes(time: string): number {
+    const [hours, minutes] = time.split(':').map(Number);
+    return hours * 60 + minutes;
   }
 }
 

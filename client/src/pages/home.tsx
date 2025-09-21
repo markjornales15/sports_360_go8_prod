@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -70,6 +70,27 @@ export default function Home() {
     setSelectedDate(new Date());
   };
 
+  // Helper function to convert time to minutes
+  const timeToMinutes = (time: string): number => {
+    const [hours, minutes] = time.split(':').map(Number);
+    return hours * 60 + minutes;
+  };
+
+  // Helper function to calculate hours between times
+  const calculateHours = (fromTime: string, endTime: string): number => {
+    if (!fromTime || !endTime) return 0;
+    
+    const fromMinutes = timeToMinutes(fromTime);
+    let endMinutes = timeToMinutes(endTime);
+    
+    // Handle 23:59 as next day 00:00
+    if (endTime === "23:59") {
+      endMinutes = 24 * 60; // Next day midnight
+    }
+    
+    return Math.max(0, Math.round((endMinutes - fromMinutes) / 60 * 100) / 100);
+  };
+
   // Booking form setup
   const form = useForm<InsertBooking>({
     resolver: zodResolver(insertBookingSchema),
@@ -82,8 +103,8 @@ export default function Home() {
       totalHours: 1,
       renterName: "",
       numberOfPlayers: 2,
-      totalRentalFee: "0",
-      totalEntranceFee: "0",
+      totalRentalFee: "450",
+      totalEntranceFee: "50",
       paymentStatus: "Pending",
       paymentMethod: "Cash",
       referenceNo: "",
@@ -91,6 +112,21 @@ export default function Home() {
       notes: "",
     },
   });
+
+  // Watch for changes in time fields to auto-calculate hours and fees
+  const watchedFromTime = form.watch("fromTime");
+  const watchedEndTime = form.watch("endTime");
+  const watchedNumberOfPlayers = form.watch("numberOfPlayers");
+
+  // Auto-calculate values based on current form state
+  const calculatedHours = calculateHours(watchedFromTime, watchedEndTime);
+  const calculatedRentalFee = calculatedHours * 450;
+  const calculatedEntranceFee = watchedNumberOfPlayers * 25; // 25 per player
+
+  // Auto-update total hours when times change
+  useEffect(() => {
+    form.setValue("totalHours", calculatedHours);
+  }, [watchedFromTime, watchedEndTime, calculatedHours, form]);
 
   const createBookingMutation = useMutation({
     mutationFn: (data: InsertBooking) => apiRequest("POST", "/api/bookings", data),
@@ -104,10 +140,11 @@ export default function Home() {
         description: "The booking has been successfully created.",
       });
     },
-    onError: () => {
+    onError: (error: any) => {
+      const errorMessage = error?.error || "Failed to create booking. Please try again.";
       toast({
         title: "Error",
-        description: "Failed to create booking. Please try again.",
+        description: errorMessage,
         variant: "destructive",
       });
     },
@@ -443,39 +480,48 @@ export default function Home() {
                   <FormField
                     control={form.control}
                     name="endTime"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>To Time</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger data-testid="select-end-time">
-                              <SelectValue />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {TIME_SLOTS.map((time) => (
-                              <SelectItem key={time} value={time}>
-                                {time}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
+                    render={({ field }) => {
+                      // Filter end time options based on from time
+                      const fromTimeIndex = TIME_SLOTS.indexOf(watchedFromTime as any);
+                      const availableEndTimes = fromTimeIndex >= 0 
+                        ? TIME_SLOTS.slice(fromTimeIndex + 1)
+                        : TIME_SLOTS;
+                      
+                      return (
+                        <FormItem>
+                          <FormLabel>To Time</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-end-time">
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {availableEndTimes.map((time) => (
+                                <SelectItem key={time} value={time}>
+                                  {time === "23:59" ? "23:59 (Midnight)" : time}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      );
+                    }}
                   />
                   <FormField
                     control={form.control}
                     name="totalHours"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Total Hours</FormLabel>
+                        <FormLabel>Total Hours (Auto-calculated)</FormLabel>
                         <FormControl>
                           <Input 
-                            type="number" 
-                            min="1" 
-                            {...field} 
-                            onChange={(e) => field.onChange(parseInt(e.target.value))}
+                            type="number"
+                            {...field}
+                            value={calculatedHours}
+                            readOnly
+                            className="bg-muted"
                             data-testid="input-total-hours"
                           />
                         </FormControl>
@@ -526,9 +572,24 @@ export default function Home() {
                     name="totalRentalFee"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Total Rental Fee</FormLabel>
+                        <FormLabel>Total Rental Fee (₱450/hour)</FormLabel>
                         <FormControl>
-                          <Input {...field} data-testid="input-rental-fee" />
+                          <div className="relative">
+                            <Input 
+                              {...field} 
+                              data-testid="input-rental-fee"
+                              placeholder={`Auto: ₱${calculatedRentalFee}`}
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="absolute right-1 top-1 h-6 px-2 text-xs"
+                              onClick={() => field.onChange(calculatedRentalFee.toString())}
+                            >
+                              Auto
+                            </Button>
+                          </div>
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -539,9 +600,24 @@ export default function Home() {
                     name="totalEntranceFee"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Total Entrance Fee</FormLabel>
+                        <FormLabel>Total Entrance Fee (₱25/player)</FormLabel>
                         <FormControl>
-                          <Input {...field} data-testid="input-entrance-fee" />
+                          <div className="relative">
+                            <Input 
+                              {...field} 
+                              data-testid="input-entrance-fee"
+                              placeholder={`Auto: ₱${calculatedEntranceFee}`}
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="absolute right-1 top-1 h-6 px-2 text-xs"
+                              onClick={() => field.onChange(calculatedEntranceFee.toString())}
+                            >
+                              Auto
+                            </Button>
+                          </div>
                         </FormControl>
                         <FormMessage />
                       </FormItem>

@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertBookingSchema } from "@shared/schema";
+import { insertBookingSchema, updateBookingSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Booking routes
@@ -42,6 +42,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("POST /api/bookings - received data:", JSON.stringify(req.body, null, 2));
       const validatedData = insertBookingSchema.parse(req.body);
       console.log("POST /api/bookings - validated data:", JSON.stringify(validatedData, null, 2));
+      
+      // Check for booking conflicts
+      const conflicts = await storage.checkBookingConflicts(
+        validatedData.date,
+        validatedData.fromTime,
+        validatedData.endTime,
+        validatedData.courtNumbers
+      );
+      
+      if (conflicts.length > 0) {
+        const conflictDetails = conflicts.map(c => 
+          `${c.renterName} (${c.fromTime}-${c.endTime}, Courts: ${c.courtNumbers.join(', ')})`
+        ).join(', ');
+        return res.status(409).json({ 
+          error: `Booking conflict detected. Overlapping with: ${conflictDetails}` 
+        });
+      }
+      
       const booking = await storage.createBooking(validatedData);
       console.log("POST /api/bookings - created booking:", JSON.stringify(booking, null, 2));
       res.status(201).json(booking);
@@ -58,7 +76,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/bookings/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      const validatedData = insertBookingSchema.partial().parse(req.body);
+      const validatedData = updateBookingSchema.parse(req.body);
+      
+      // If updating date/time/courts, check for conflicts
+      if (validatedData.date || validatedData.fromTime || validatedData.endTime || validatedData.courtNumbers) {
+        // Get current booking to fill in missing fields
+        const currentBooking = await storage.getBooking(id);
+        if (!currentBooking) {
+          return res.status(404).json({ error: "Booking not found" });
+        }
+        
+        const conflicts = await storage.checkBookingConflicts(
+          validatedData.date || currentBooking.date,
+          validatedData.fromTime || currentBooking.fromTime,
+          validatedData.endTime || currentBooking.endTime,
+          validatedData.courtNumbers || currentBooking.courtNumbers,
+          id // Exclude current booking from conflict check
+        );
+        
+        if (conflicts.length > 0) {
+          const conflictDetails = conflicts.map(c => 
+            `${c.renterName} (${c.fromTime}-${c.endTime}, Courts: ${c.courtNumbers.join(', ')})`
+          ).join(', ');
+          return res.status(409).json({ 
+            error: `Booking conflict detected. Overlapping with: ${conflictDetails}` 
+          });
+        }
+      }
+      
       const booking = await storage.updateBooking(id, validatedData);
       if (!booking) {
         return res.status(404).json({ error: "Booking not found" });

@@ -34,10 +34,51 @@ export const insertUserSchema = createInsertSchema(users).pick({
   password: true,
 });
 
-export const insertBookingSchema = createInsertSchema(bookings).omit({
+// Base insert schema for bookings
+const baseInsertBookingSchema = createInsertSchema(bookings).omit({
   id: true,
   createdAt: true,
+}).extend({
+  // Custom validation for time fields
+  fromTime: z.string().min(1, "From time is required"),
+  endTime: z.string().min(1, "To time is required"),
+  // Make all fields required
+  rentalType: z.string().min(1, "Rental type is required"),
+  courtNumbers: z.array(z.string()).min(1, "At least one court must be selected"),
+  date: z.string().min(1, "Date is required"),
+  renterName: z.string().min(1, "Renter name is required"),
+  numberOfPlayers: z.number().min(1, "Number of players must be at least 1"),
+  totalRentalFee: z.string().min(1, "Total rental fee is required"),
+  totalEntranceFee: z.string().min(1, "Total entrance fee is required"),
+  paymentStatus: z.string().min(1, "Payment status is required"),
+  paymentMethod: z.string().min(1, "Payment method is required"),
+  paymentReceivedBy: z.string().min(1, "Payment received by is required"),
 });
+
+export const insertBookingSchema = baseInsertBookingSchema.refine((data) => {
+  // Time validation: fromTime should not be greater than endTime
+  if (data.endTime === "23:59") {
+    // Special case: 23:59 is treated as next day 00:00
+    return true;
+  }
+  
+  const fromMinutes = timeToMinutes(data.fromTime);
+  const endMinutes = timeToMinutes(data.endTime);
+  
+  return fromMinutes < endMinutes;
+}, {
+  message: "From time must be before to time",
+  path: ["endTime"],
+});
+
+// Partial schema for updates
+export const updateBookingSchema = baseInsertBookingSchema.partial();
+
+// Helper function for time conversion
+function timeToMinutes(time: string): number {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+}
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -64,9 +105,9 @@ export const PAYMENT_METHODS = ["Gcash", "Cash", "Bank transfer"] as const;
 // Payment received by options
 export const PAYMENT_RECEIVED_BY = ["Landy", "Aaron", "Camille", "Others"] as const;
 
-// Time slots (7AM to 11PM)
+// Time slots (7AM to 11PM, plus 23:59 for overnight bookings)
 export const TIME_SLOTS = [
   "07:00", "08:00", "09:00", "10:00", "11:00", "12:00",
   "13:00", "14:00", "15:00", "16:00", "17:00", "18:00",
-  "19:00", "20:00", "21:00", "22:00", "23:00"
+  "19:00", "20:00", "21:00", "22:00", "23:00", "23:59"
 ] as const;
