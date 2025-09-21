@@ -56,7 +56,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           `${c.renterName} (${c.fromTime}-${c.endTime}, Courts: ${c.courtNumbers.join(', ')})`
         ).join(', ');
         return res.status(409).json({ 
-          error: `Booking conflict detected. Overlapping with: ${conflictDetails}` 
+          error: "The schedule selected has conflict in the current schedule, please change and save it again" 
         });
       }
       
@@ -99,7 +99,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             `${c.renterName} (${c.fromTime}-${c.endTime}, Courts: ${c.courtNumbers.join(', ')})`
           ).join(', ');
           return res.status(409).json({ 
-            error: `Booking conflict detected. Overlapping with: ${conflictDetails}` 
+            error: "The schedule selected has conflict in the current schedule, please change and save it again" 
           });
         }
       }

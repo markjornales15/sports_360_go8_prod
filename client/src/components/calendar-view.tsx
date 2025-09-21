@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
+import { Edit } from "lucide-react";
 import type { Booking } from "@shared/schema";
 import { COURT_NUMBERS, TIME_SLOTS } from "@shared/schema";
 
@@ -14,14 +16,18 @@ const RENTAL_TYPE_COLORS = {
 
 interface CalendarViewProps {
   selectedDate: Date;
+  onEditBooking?: (booking: Booking) => void;
 }
 
-export default function CalendarView({ selectedDate }: CalendarViewProps) {
+export default function CalendarView({ selectedDate, onEditBooking }: CalendarViewProps) {
   const dateString = format(selectedDate, "yyyy-MM-dd");
 
-  const { data: bookings = [], isLoading } = useQuery<Booking[]>({
+  const { data: allBookings = [], isLoading } = useQuery<Booking[]>({
     queryKey: ["/api/bookings/by-date", dateString],
   });
+
+  // Filter out cancelled bookings from calendar view
+  const bookings = allBookings.filter(booking => booking.status !== "cancelled");
 
   // Use time slots and courts from shared schema to ensure consistency
   const timeSlots = TIME_SLOTS;
@@ -193,7 +199,7 @@ export default function CalendarView({ selectedDate }: CalendarViewProps) {
                           data-testid={`cell-${time}-${court}`}
                         >
                           {booking && (
-                            <div className="h-full flex flex-col justify-between">
+                            <div className="h-full flex flex-col justify-between group">
                               <div className="font-medium text-xs leading-tight">
                                 {booking.rentalType}
                               </div>
@@ -208,6 +214,20 @@ export default function CalendarView({ selectedDate }: CalendarViewProps) {
                                   </div>
                                 )}
                               </div>
+                              {onEditBooking && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="opacity-0 group-hover:opacity-100 transition-opacity p-1 h-auto absolute top-1 right-1"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onEditBooking(booking);
+                                  }}
+                                  data-testid={`button-edit-calendar-${booking.id}`}
+                                >
+                                  <Edit className="h-3 w-3" />
+                                </Button>
+                              )}
                             </div>
                           )}
                         </td>

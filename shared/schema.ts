@@ -26,6 +26,7 @@ export const bookings = pgTable("bookings", {
   referenceNo: text("reference_no"),
   paymentReceivedBy: text("payment_received_by").notNull(),
   notes: text("notes"),
+  status: text("status").notNull().default("active"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -53,6 +54,7 @@ const baseInsertBookingSchema = createInsertSchema(bookings).omit({
   paymentStatus: z.string().min(1, "Payment status is required"),
   paymentMethod: z.string().min(1, "Payment method is required"),
   paymentReceivedBy: z.string().min(1, "Payment received by is required"),
+  status: z.string().min(1, "Status is required"),
 });
 
 export const insertBookingSchema = baseInsertBookingSchema.refine((data) => {
@@ -104,6 +106,9 @@ export const PAYMENT_METHODS = ["Gcash", "Cash", "Bank transfer"] as const;
 
 // Payment received by options
 export const PAYMENT_RECEIVED_BY = ["Landy", "Aaron", "Camille", "Others"] as const;
+
+// Booking status options
+export const BOOKING_STATUS = ["active", "cancelled"] as const;
 
 // Time slots (7AM to 11PM, plus 23:59 for overnight bookings)
 export const TIME_SLOTS = [

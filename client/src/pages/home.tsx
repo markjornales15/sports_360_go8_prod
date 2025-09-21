@@ -12,13 +12,13 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Calendar, Plus, Clock, Users, DollarSign, ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
+import { Calendar, Plus, Clock, Users, DollarSign, ChevronLeft, ChevronRight, CalendarDays, Edit, X, Trash2 } from "lucide-react";
 import { format, addDays, subDays } from "date-fns";
 import { queryClient } from "@/lib/queryClient";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Booking, InsertBooking } from "@shared/schema";
-import { insertBookingSchema, RENTAL_TYPES, COURT_NUMBERS, TIME_SLOTS, PAYMENT_STATUS, PAYMENT_METHODS, PAYMENT_RECEIVED_BY } from "@shared/schema";
+import { insertBookingSchema, RENTAL_TYPES, COURT_NUMBERS, TIME_SLOTS, PAYMENT_STATUS, PAYMENT_METHODS, PAYMENT_RECEIVED_BY, BOOKING_STATUS } from "@shared/schema";
 import CalendarView from "@/components/calendar-view";
 import logoUrl from "@assets/TPG_1758442491678.jpg";
 
@@ -38,6 +38,8 @@ const PAYMENT_STATUS_COLORS = {
 export default function Home() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
+  const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
+  const [isEditMode, setIsEditMode] = useState(false);
   const dateString = format(selectedDate, "yyyy-MM-dd");
   const { toast } = useToast();
 
@@ -104,12 +106,13 @@ export default function Home() {
       renterName: "",
       numberOfPlayers: 2,
       totalRentalFee: "450",
-      totalEntranceFee: "50",
+      totalEntranceFee: "100",
       paymentStatus: "Pending",
       paymentMethod: "Cash",
       referenceNo: "",
       paymentReceivedBy: "Landy",
       notes: "",
+      status: "active",
     },
   });
 
@@ -121,7 +124,7 @@ export default function Home() {
   // Auto-calculate values based on current form state
   const calculatedHours = calculateHours(watchedFromTime, watchedEndTime);
   const calculatedRentalFee = calculatedHours * 450;
-  const calculatedEntranceFee = watchedNumberOfPlayers * 25; // 25 per player
+  const calculatedEntranceFee = watchedNumberOfPlayers * 50; // 50 per player
 
   // Auto-update calculated values when dependencies change
   useEffect(() => {
@@ -146,7 +149,32 @@ export default function Home() {
       });
     },
     onError: (error: any) => {
-      const errorMessage = error?.error || "Failed to create booking. Please try again.";
+      const errorMessage = error?.error || "The schedule selected has conflict in the current schedule, please change and save it again";
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateBookingMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<InsertBooking> }) => 
+      apiRequest("PUT", `/api/bookings/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings/by-date"] });
+      setIsBookingModalOpen(false);
+      setIsEditMode(false);
+      setEditingBooking(null);
+      form.reset();
+      toast({
+        title: "Booking updated",
+        description: "The booking has been successfully updated.",
+      });
+    },
+    onError: (error: any) => {
+      const errorMessage = error?.error || "The schedule selected has conflict in the current schedule, please change and save it again";
       toast({
         title: "Error",
         description: errorMessage,
@@ -156,7 +184,77 @@ export default function Home() {
   });
 
   const onSubmit = (data: InsertBooking) => {
-    createBookingMutation.mutate(data);
+    if (isEditMode && editingBooking) {
+      updateBookingMutation.mutate({ id: editingBooking.id, data });
+    } else {
+      createBookingMutation.mutate(data);
+    }
+  };
+
+  const openCreateModal = () => {
+    setIsEditMode(false);
+    setEditingBooking(null);
+    form.reset({
+      date: dateString,
+      rentalType: "Court Rental",
+      courtNumbers: [],
+      fromTime: "08:00",
+      endTime: "09:00",
+      totalHours: 1,
+      renterName: "",
+      numberOfPlayers: 2,
+      totalRentalFee: "450",
+      totalEntranceFee: "100",
+      paymentStatus: "Pending",
+      paymentMethod: "Cash",
+      referenceNo: "",
+      paymentReceivedBy: "Landy",
+      notes: "",
+      status: "active",
+    });
+    setIsBookingModalOpen(true);
+  };
+
+  const openEditModal = (booking: Booking) => {
+    setIsEditMode(true);
+    setEditingBooking(booking);
+    form.reset({
+      date: booking.date,
+      rentalType: booking.rentalType,
+      courtNumbers: booking.courtNumbers,
+      fromTime: booking.fromTime,
+      endTime: booking.endTime,
+      totalHours: booking.totalHours,
+      renterName: booking.renterName,
+      numberOfPlayers: booking.numberOfPlayers,
+      totalRentalFee: booking.totalRentalFee,
+      totalEntranceFee: booking.totalEntranceFee,
+      paymentStatus: booking.paymentStatus,
+      paymentMethod: booking.paymentMethod,
+      referenceNo: booking.referenceNo || "",
+      paymentReceivedBy: booking.paymentReceivedBy,
+      notes: booking.notes || "",
+      status: booking.status || "active",
+    });
+    setIsBookingModalOpen(true);
+  };
+
+  const cancelBooking = async (bookingId: string) => {
+    try {
+      await apiRequest("PUT", `/api/bookings/${bookingId}`, { status: "cancelled" });
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings/by-date"] });
+      toast({
+        title: "Booking cancelled",
+        description: "The booking has been cancelled and removed from the calendar.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: "Failed to cancel booking. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -179,7 +277,7 @@ export default function Home() {
           <Button 
             className="gap-2" 
             data-testid="button-new-booking"
-            onClick={() => setIsBookingModalOpen(true)}
+            onClick={openCreateModal}
           >
             <Plus className="h-4 w-4" />
             New Booking
@@ -262,7 +360,7 @@ export default function Home() {
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold" data-testid="text-selected-date-revenue">₱{selectedDateRevenue.toFixed(2)}</div>
+              <div className="text-2xl font-bold" data-testid="text-selected-date-revenue">PHP {selectedDateRevenue.toFixed(2)}</div>
               <p className="text-xs text-muted-foreground">Rental + entrance fees</p>
             </CardContent>
           </Card>
@@ -348,10 +446,28 @@ export default function Home() {
                             {booking.paymentStatus}
                           </Badge>
                           <div className="text-right">
-                            <div className="font-medium">₱{parseFloat(booking.totalRentalFee).toFixed(2)}</div>
+                            <div className="font-medium">PHP {parseFloat(booking.totalRentalFee).toFixed(2)}</div>
                             <div className="text-xs text-muted-foreground">
-                              +₱{parseFloat(booking.totalEntranceFee).toFixed(2)} entrance
+                              +PHP {parseFloat(booking.totalEntranceFee).toFixed(2)} entrance
                             </div>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openEditModal(booking)}
+                              data-testid={`button-edit-${booking.id}`}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => cancelBooking(booking.id)}
+                              data-testid={`button-cancel-${booking.id}`}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
                           </div>
                         </div>
                       </div>
@@ -363,7 +479,7 @@ export default function Home() {
           </TabsContent>
 
           <TabsContent value="calendar">
-            <CalendarView selectedDate={selectedDate} />
+            <CalendarView selectedDate={selectedDate} onEditBooking={openEditModal} />
           </TabsContent>
         </Tabs>
 
@@ -371,7 +487,7 @@ export default function Home() {
         <Dialog open={isBookingModalOpen} onOpenChange={setIsBookingModalOpen}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" data-testid="dialog-new-booking">
             <DialogHeader>
-              <DialogTitle>Create New Booking</DialogTitle>
+              <DialogTitle>{isEditMode ? "Edit Booking" : "Create New Booking"}</DialogTitle>
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -519,7 +635,7 @@ export default function Home() {
                     name="totalHours"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Total Hours (Auto-calculated)</FormLabel>
+                        <FormLabel>Total Hours <span className="text-xs text-muted-foreground">(Auto-calculated)</span></FormLabel>
                         <FormControl>
                           <Input 
                             type="number"
@@ -577,13 +693,13 @@ export default function Home() {
                     name="totalRentalFee"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Total Rental Fee (₱450/hour)</FormLabel>
+                        <FormLabel>Total Rental Fee (PHP 450/hour)</FormLabel>
                         <FormControl>
                           <div className="relative">
                             <Input 
                               {...field} 
                               data-testid="input-rental-fee"
-                              placeholder={`Auto: ₱${calculatedRentalFee}`}
+                              placeholder={`Auto: PHP ${calculatedRentalFee}`}
                             />
                             <Button
                               type="button"
@@ -605,13 +721,13 @@ export default function Home() {
                     name="totalEntranceFee"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Total Entrance Fee (₱25/player)</FormLabel>
+                        <FormLabel>Total Entrance Fee (PHP 50/player)</FormLabel>
                         <FormControl>
                           <div className="relative">
                             <Input 
                               {...field} 
                               data-testid="input-entrance-fee"
-                              placeholder={`Auto: ₱${calculatedEntranceFee}`}
+                              placeholder={`Auto: PHP ${calculatedEntranceFee}`}
                             />
                             <Button
                               type="button"
@@ -749,7 +865,7 @@ export default function Home() {
                     disabled={createBookingMutation.isPending}
                     data-testid="button-create-booking"
                   >
-                    {createBookingMutation.isPending ? "Creating..." : "Create Booking"}
+                    {isEditMode ? "Update Booking" : "Create Booking"}
                   </Button>
                 </DialogFooter>
               </form>
