@@ -1,4 +1,4 @@
-import { type User, type UpsertUser, type AdminCreateUser, type Booking, type InsertBooking, type InsertBookingWithAudit, type UpdateBookingWithAudit, users, bookings } from "@shared/schema";
+import { type User, type InsertUser, type Booking, type InsertBooking, users, bookings } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -7,23 +7,16 @@ import { eq } from "drizzle-orm";
 // you might need
 
 export interface IStorage {
-  // User operations for Replit Auth
   getUser(id: string): Promise<User | undefined>;
-  upsertUser(user: UpsertUser): Promise<User>;
   getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: AdminCreateUser): Promise<User>;
-  
-  // User management operations (super admin only)
-  getAllUsers(): Promise<User[]>;
-  updateUser(id: string, user: Partial<User>): Promise<User | undefined>;
-  deleteUser(id: string): Promise<boolean>;
+  createUser(user: InsertUser): Promise<User>;
   
   // Booking methods
   getBookings(): Promise<Booking[]>;
   getBookingsByDate(date: string): Promise<Booking[]>;
   getBooking(id: string): Promise<Booking | undefined>;
-  createBooking(booking: InsertBookingWithAudit): Promise<Booking>;
-  updateBooking(id: string, booking: UpdateBookingWithAudit): Promise<Booking | undefined>;
+  createBooking(booking: InsertBooking): Promise<Booking>;
+  updateBooking(id: string, booking: Partial<InsertBooking>): Promise<Booking | undefined>;
   deleteBooking(id: string): Promise<boolean>;
   checkBookingConflicts(date: string, fromTime: string, endTime: string, courtNumbers: string[], opts?: { excludeId?: string; excludeStatuses?: string[]; ignoreRenterName?: string }): Promise<Booking[]>;
 }
@@ -36,82 +29,17 @@ export class DatabaseStorage implements IStorage {
     return user || undefined;
   }
 
-  async upsertUser(userData: UpsertUser): Promise<User> {
-    // During transition phase, provide required legacy fields with placeholders
-    // Generate unique username to avoid conflicts
-    const uniqueUsername = userData.email || `replit_user_${userData.id}_${Date.now()}`;
-    
-    const userDataWithLegacy = {
-      ...userData,
-      username: uniqueUsername,
-      password: 'REPLIT_AUTH_USER', // Placeholder for Replit Auth users
-    };
-    
-    const [user] = await db
-      .insert(users)
-      .values(userDataWithLegacy)
-      .onConflictDoUpdate({
-        target: users.id,
-        set: {
-          email: userDataWithLegacy.email,
-          firstName: userDataWithLegacy.firstName,
-          lastName: userDataWithLegacy.lastName,
-          profileImageUrl: userDataWithLegacy.profileImageUrl,
-          role: userDataWithLegacy.role, // Update role on conflict
-          updatedAt: new Date(),
-          // Don't update legacy fields (username, password) on conflict to avoid uniqueness issues
-        },
-      })
-      .returning();
-    return user;
-  }
-
   async getUserByUsername(username: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.username, username));
     return user || undefined;
   }
 
-  async createUser(userData: AdminCreateUser): Promise<User> {
-    // During transition phase, provide required legacy fields with placeholders
-    // Generate unique username to avoid conflicts
-    const uniqueUsername = userData.email || `admin_${randomUUID()}_${Date.now()}`;
-    
-    const userDataWithLegacy = {
-      ...userData,
-      username: uniqueUsername,
-      password: 'ADMIN_CREATED_USER', // Placeholder for admin-created users
-    };
-    
+  async createUser(insertUser: InsertUser): Promise<User> {
     const [user] = await db
       .insert(users)
-      .values(userDataWithLegacy)
+      .values(insertUser)
       .returning();
     return user;
-  }
-
-  // User management methods (super admin only)
-  async getAllUsers(): Promise<User[]> {
-    return await db.select().from(users);
-  }
-
-  async updateUser(id: string, updateData: Partial<User>): Promise<User | undefined> {
-    const [updatedUser] = await db
-      .update(users)
-      .set({
-        ...updateData,
-        updatedAt: new Date(),
-      })
-      .where(eq(users.id, id))
-      .returning();
-    return updatedUser || undefined;
-  }
-
-  async deleteUser(id: string): Promise<boolean> {
-    const result = await db
-      .delete(users)
-      .where(eq(users.id, id))
-      .returning();
-    return result.length > 0;
   }
 
   // Booking methods
@@ -128,7 +56,7 @@ export class DatabaseStorage implements IStorage {
     return booking || undefined;
   }
 
-  async createBooking(insertBooking: InsertBookingWithAudit): Promise<Booking> {
+  async createBooking(insertBooking: InsertBooking): Promise<Booking> {
     const [booking] = await db
       .insert(bookings)
       .values(insertBooking)
@@ -136,13 +64,10 @@ export class DatabaseStorage implements IStorage {
     return booking;
   }
 
-  async updateBooking(id: string, updateData: UpdateBookingWithAudit): Promise<Booking | undefined> {
+  async updateBooking(id: string, updateData: Partial<InsertBooking>): Promise<Booking | undefined> {
     const [updatedBooking] = await db
       .update(bookings)
-      .set({
-        ...updateData,
-        updatedAt: new Date(),
-      })
+      .set(updateData)
       .where(eq(bookings.id, id))
       .returning();
     return updatedBooking || undefined;
