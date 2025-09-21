@@ -41,12 +41,13 @@ function AuthenticatedRoutes() {
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
 
+  // Show loading screen only briefly during initial auth check
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-blue-100">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500 mx-auto mb-4"></div>
-          <p className="text-blue-700 text-xl">Loading authentication...</p>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading...</p>
         </div>
       </div>
     );
@@ -59,7 +60,15 @@ function Router() {
       </Route>
       {/* All other routes require authentication */}
       <Route path="/:rest*">
-        <AuthenticatedRoutes />
+        {isAuthenticated ? (
+          <Switch>
+            <Route path="/" component={Home} />
+            <Route path="/users" component={UserManagement} />
+            <Route component={NotFound} />
+          </Switch>
+        ) : (
+          <Redirect to="/login" />
+        )}
       </Route>
     </Switch>
   );
@@ -67,9 +76,14 @@ function Router() {
 
 function App() {
   return (
-    <div className="min-h-screen bg-red-500 flex items-center justify-center">
-      <div className="text-white text-4xl font-bold">TEST - APP IS WORKING!</div>
-    </div>
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <AuthProvider>
+          <Toaster />
+          <Router />
+        </AuthProvider>
+      </TooltipProvider>
+    </QueryClientProvider>
   );
 }
 
