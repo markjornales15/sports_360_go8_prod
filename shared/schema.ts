@@ -1,12 +1,33 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, decimal, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, timestamp, jsonb, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Session storage table for Replit Auth
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User storage table - hybrid schema for two-phase migration
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  // Legacy fields (keep during transition)
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  // New Replit Auth fields
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  role: text("role").notNull().default("user"), // 'user' or 'admin'
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
 export const bookings = pgTable("bookings", {
@@ -32,17 +53,37 @@ export const bookings = pgTable("bookings", {
   notes: text("notes"),
   status: text("status").notNull().default("active"),
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  createdBy: varchar("created_by").references(() => users.id, { onDelete: "set null" }),
+  updatedBy: varchar("updated_by").references(() => users.id, { onDelete: "set null" }),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+// Replit Auth user schema for upsert operations
+export const upsertUserSchema = createInsertSchema(users).pick({
+  id: true,
+  email: true,
+  firstName: true,
+  lastName: true,
+  profileImageUrl: true,
+});
+
+// Admin user creation schema with strict role validation
+export const adminCreateUserSchema = createInsertSchema(users).pick({
+  email: true,
+  firstName: true,
+  lastName: true,
+  role: true,
+}).extend({
+  role: z.enum(["user", "admin"]), // Enforce valid roles only
 });
 
 // Base insert schema for bookings
 const baseInsertBookingSchema = createInsertSchema(bookings).omit({
   id: true,
   createdAt: true,
+  updatedAt: true,
+  createdBy: true,
+  updatedBy: true,
 }).extend({
   // Custom validation for time fields
   fromTime: z.string().min(1, "From time is required"),
@@ -90,10 +131,18 @@ function timeToMinutes(time: string): number {
   return hours * 60 + minutes;
 }
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
+// User types for Replit Auth
+export type UpsertUser = z.infer<typeof upsertUserSchema>;
+export type AdminCreateUser = z.infer<typeof adminCreateUserSchema>;
 export type User = typeof users.$inferSelect;
+
+// Booking types
 export type InsertBooking = z.infer<typeof insertBookingSchema>;
 export type Booking = typeof bookings.$inferSelect;
+
+// User roles
+export const USER_ROLES = ["user", "admin"] as const;
+export type UserRole = typeof USER_ROLES[number];
 
 // Rental type options
 export const RENTAL_TYPES = [
