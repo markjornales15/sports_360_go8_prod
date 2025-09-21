@@ -7,6 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -61,6 +63,7 @@ export default function Home() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [sortField, setSortField] = useState<SortField>("time");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const dateString = format(selectedDate, "yyyy-MM-dd");
   const { toast } = useToast();
 
@@ -458,14 +461,38 @@ export default function Home() {
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
                 
-                <div className="text-center">
-                  <h2 className="text-xl font-semibold" data-testid="text-selected-date">
-                    {format(selectedDate, "EEEE, MMMM dd, yyyy")}
-                  </h2>
-                  <p className="text-sm text-muted-foreground">
-                    {activeSelectedDateBookings.length} active booking{activeSelectedDateBookings.length !== 1 ? 's' : ''} scheduled
-                  </p>
-                </div>
+                <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      className="text-center hover:bg-muted/50 flex flex-col items-center p-4 min-w-[200px] h-auto"
+                      data-testid="button-date-picker"
+                    >
+                      <h2 className="text-xl font-semibold" data-testid="text-selected-date">
+                        {format(selectedDate, "EEEE, MMMM dd, yyyy")}
+                      </h2>
+                      <p className="text-sm text-muted-foreground">
+                        {activeSelectedDateBookings.length} active booking{activeSelectedDateBookings.length !== 1 ? 's' : ''} scheduled
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1 opacity-70">
+                        Click to select date
+                      </p>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="center">
+                    <CalendarComponent
+                      mode="single"
+                      selected={selectedDate}
+                      onSelect={(date) => {
+                        if (date) {
+                          setSelectedDate(date);
+                          setIsDatePickerOpen(false);
+                        }
+                      }}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
                 
                 <Button
                   variant="outline"
