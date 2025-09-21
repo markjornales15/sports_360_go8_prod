@@ -87,12 +87,52 @@ function updateUserSession(
 async function upsertUser(
   claims: any,
 ) {
+  // Extract role from various possible claim formats
+  let role = "user"; // default role
+  
+  // Check for role in different claim formats used by OIDC providers
+  if (claims["role"]) {
+    role = claims["role"];
+  } else if (claims["roles"] && Array.isArray(claims["roles"]) && claims["roles"].length > 0) {
+    // If roles is an array, take the first one or find admin/super_admin
+    const roles = claims["roles"];
+    if (roles.includes("super_admin")) {
+      role = "super_admin";
+    } else if (roles.includes("admin")) {
+      role = "admin";
+    } else {
+      role = roles[0];
+    }
+  } else if (claims["realm_access"] && claims["realm_access"]["roles"]) {
+    // Keycloak-style nested roles
+    const realmRoles = claims["realm_access"]["roles"];
+    if (Array.isArray(realmRoles)) {
+      if (realmRoles.includes("super_admin")) {
+        role = "super_admin";
+      } else if (realmRoles.includes("admin")) {
+        role = "admin";
+      } else if (realmRoles.length > 0) {
+        role = realmRoles[0];
+      }
+    }
+  }
+
+  // Validate role against allowed values
+  const allowedRoles = ["user", "admin", "super_admin"];
+  if (!allowedRoles.includes(role)) {
+    console.warn(`Invalid role '${role}' in claims, defaulting to 'user'`);
+    role = "user";
+  }
+
+  console.log(`Upserting user with role: ${role} from claims:`, JSON.stringify(claims, null, 2));
+
   await storage.upsertUser({
     id: claims["sub"],
     email: claims["email"],
     firstName: claims["first_name"],
     lastName: claims["last_name"],
     profileImageUrl: claims["profile_image_url"],
+    role: role,
   });
 }
 

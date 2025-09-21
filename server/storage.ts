@@ -13,6 +13,11 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: AdminCreateUser): Promise<User>;
   
+  // User management operations (super admin only)
+  getAllUsers(): Promise<User[]>;
+  updateUser(id: string, user: Partial<User>): Promise<User | undefined>;
+  deleteUser(id: string): Promise<boolean>;
+  
   // Booking methods
   getBookings(): Promise<Booking[]>;
   getBookingsByDate(date: string): Promise<Booking[]>;
@@ -52,7 +57,9 @@ export class DatabaseStorage implements IStorage {
           firstName: userDataWithLegacy.firstName,
           lastName: userDataWithLegacy.lastName,
           profileImageUrl: userDataWithLegacy.profileImageUrl,
-          // Don't update legacy fields on conflict to avoid uniqueness issues
+          role: userDataWithLegacy.role, // Update role on conflict
+          updatedAt: new Date(),
+          // Don't update legacy fields (username, password) on conflict to avoid uniqueness issues
         },
       })
       .returning();
@@ -80,6 +87,31 @@ export class DatabaseStorage implements IStorage {
       .values(userDataWithLegacy)
       .returning();
     return user;
+  }
+
+  // User management methods (super admin only)
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users);
+  }
+
+  async updateUser(id: string, updateData: Partial<User>): Promise<User | undefined> {
+    const [updatedUser] = await db
+      .update(users)
+      .set({
+        ...updateData,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, id))
+      .returning();
+    return updatedUser || undefined;
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    const result = await db
+      .delete(users)
+      .where(eq(users.id, id))
+      .returning();
+    return result.length > 0;
   }
 
   // Booking methods

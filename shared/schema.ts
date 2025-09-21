@@ -65,17 +65,26 @@ export const upsertUserSchema = createInsertSchema(users).pick({
   firstName: true,
   lastName: true,
   profileImageUrl: true,
+  role: true,
 });
 
-// Admin user creation schema with strict role validation
+// Admin user creation/update schema with strict role validation
 export const adminCreateUserSchema = createInsertSchema(users).pick({
   email: true,
   firstName: true,
   lastName: true,
   role: true,
 }).extend({
-  role: z.enum(["user", "admin"]), // Enforce valid roles only
+  role: z.enum(["user", "admin", "super_admin"]), // Enforce valid roles only
 });
+
+export const adminUpdateUserSchema = createInsertSchema(users).pick({
+  firstName: true,
+  lastName: true,
+  role: true,
+}).extend({
+  role: z.enum(["user", "admin", "super_admin"]), // Enforce valid roles only
+}).partial();
 
 // Base insert schema for bookings
 const baseInsertBookingSchema = createInsertSchema(bookings).omit({

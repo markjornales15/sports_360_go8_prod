@@ -1,8 +1,29 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertBookingSchema, updateBookingSchema } from "@shared/schema";
+import { insertBookingSchema, updateBookingSchema, adminCreateUserSchema, adminUpdateUserSchema } from "@shared/schema";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+
+// Middleware to check super admin role
+const requireSuperAdmin = async (req: any, res: any, next: any) => {
+  try {
+    const userId = req.user?.claims?.sub;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    
+    const user = await storage.getUser(userId);
+    if (!user || user.role !== "super_admin") {
+      return res.status(403).json({ message: "Super admin access required" });
+    }
+    
+    req.currentUser = user;
+    next();
+  } catch (error) {
+    console.error("Error checking super admin access:", error);
+    res.status(500).json({ message: "Failed to verify permissions" });
+  }
+};
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication middleware
@@ -17,6 +38,77 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // User management routes (super admin only)
+  app.get('/api/users', isAuthenticated, requireSuperAdmin, async (req: any, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  app.post('/api/users', isAuthenticated, requireSuperAdmin, async (req: any, res) => {
+    try {
+      const validatedData = adminCreateUserSchema.parse(req.body);
+      const user = await storage.createUser(validatedData);
+      res.status(201).json(user);
+    } catch (error: any) {
+      console.error("Error creating user:", error);
+      if (error.name === 'ZodError') {
+        res.status(400).json({ message: "Invalid user data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to create user" });
+      }
+    }
+  });
+
+  app.put('/api/users/:id', isAuthenticated, requireSuperAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const validatedData = adminUpdateUserSchema.parse(req.body);
+      
+      // Prevent super admin from changing their own role
+      if (id === req.currentUser.id && validatedData.role && validatedData.role !== "super_admin") {
+        return res.status(400).json({ message: "Super admins cannot change their own role" });
+      }
+      
+      const user = await storage.updateUser(id, validatedData);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json(user);
+    } catch (error: any) {
+      console.error("Error updating user:", error);
+      if (error.name === 'ZodError') {
+        res.status(400).json({ message: "Invalid user data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to update user" });
+      }
+    }
+  });
+
+  app.delete('/api/users/:id', isAuthenticated, requireSuperAdmin, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      
+      // Prevent super admin from deleting themselves
+      if (id === req.currentUser.id) {
+        return res.status(400).json({ message: "Super admins cannot delete themselves" });
+      }
+      
+      const success = await storage.deleteUser(id);
+      if (!success) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json({ message: "User deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting user:", error);
+      res.status(500).json({ message: "Failed to delete user" });
     }
   });
   // Booking routes

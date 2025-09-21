@@ -10,11 +10,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Calendar, LogOut, Settings, User, Shield } from "lucide-react";
+import { Calendar, LogOut, Settings, User, Shield, Users } from "lucide-react";
+import { Link, useLocation } from "wouter";
 import logoUrl from "@assets/TPG_1758442491678.jpg";
 
 export function AppHeader() {
   const { user, isAuthenticated, logout } = useAuth();
+  const [location] = useLocation();
 
   const getUserInitials = (username: string, email: string) => {
     if (username && username.length >= 2) {
@@ -61,6 +63,34 @@ export function AppHeader() {
               <h1 className="text-lg font-semibold">Court Rental System</h1>
             </div>
           </div>
+
+          {/* Navigation */}
+          {isAuthenticated && user && (
+            <nav className="hidden md:flex items-center gap-4">
+              <Link href="/">
+                <Button 
+                  variant={location === "/" ? "default" : "ghost"}
+                  size="sm"
+                  data-testid="nav-bookings"
+                >
+                  <Calendar className="mr-2 h-4 w-4" />
+                  Bookings
+                </Button>
+              </Link>
+              {user.role === "super_admin" && (
+                <Link href="/users">
+                  <Button 
+                    variant={location === "/users" ? "default" : "ghost"}
+                    size="sm"
+                    data-testid="nav-users"
+                  >
+                    <Users className="mr-2 h-4 w-4" />
+                    User Management
+                  </Button>
+                </Link>
+              )}
+            </nav>
+          )}
 
           {/* User Section */}
           <div className="flex items-center gap-4">
