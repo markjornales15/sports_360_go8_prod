@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +59,7 @@ type SortField = "time" | "renter" | "court" | "type" | "payment";
 type SortDirection = "asc" | "desc";
 
 export default function Home() {
+  const { user } = useAuth();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
@@ -472,12 +474,14 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <Link href="/users">
-              <Button variant="outline" className="gap-2" data-testid="button-user-management">
-                <Settings className="h-4 w-4" />
-                User Management
-              </Button>
-            </Link>
+            {user?.role === "System Admin" && (
+              <Link href="/users">
+                <Button variant="outline" className="gap-2" data-testid="button-user-management">
+                  <Settings className="h-4 w-4" />
+                  User Management
+                </Button>
+              </Link>
+            )}
             <Button 
               className="gap-2" 
               data-testid="button-new-booking"
