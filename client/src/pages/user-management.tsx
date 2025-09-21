@@ -8,6 +8,7 @@ import { Link } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { insertUserSchema, updateUserSchema, resetPasswordSchema, USER_ROLES, USER_STATUS } from "@shared/schema";
 import type { User, InsertUser, UpdateUser, ResetPassword } from "@shared/schema";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,7 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 
-export default function UserManagement() {
+function UserManagementContent() {
   const { toast } = useToast();
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -638,5 +639,13 @@ export default function UserManagement() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+export default function UserManagement() {
+  return (
+    <ProtectedRoute requiredRole="System Admin">
+      <UserManagementContent />
+    </ProtectedRoute>
   );
 }
