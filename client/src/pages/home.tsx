@@ -3,9 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, Plus, Clock, Users, DollarSign } from "lucide-react";
-import { format } from "date-fns";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Calendar, Plus, Clock, Users, DollarSign, ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
+import { format, addDays, subDays } from "date-fns";
 import type { Booking } from "@shared/schema";
+import CalendarView from "@/components/calendar-view";
 
 const RENTAL_TYPE_COLORS = {
   "Court Rental": "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
@@ -22,10 +24,10 @@ const PAYMENT_STATUS_COLORS = {
 
 export default function Home() {
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const today = format(selectedDate, "yyyy-MM-dd");
+  const dateString = format(selectedDate, "yyyy-MM-dd");
 
-  const { data: todayBookings = [], isLoading } = useQuery<Booking[]>({
-    queryKey: ["/api/bookings/by-date", today],
+  const { data: selectedDateBookings = [], isLoading } = useQuery<Booking[]>({
+    queryKey: ["/api/bookings/by-date", dateString],
   });
 
   const { data: allBookings = [] } = useQuery<Booking[]>({
@@ -34,12 +36,24 @@ export default function Home() {
 
   // Calculate stats
   const totalBookings = allBookings.length;
-  const todayRevenue = todayBookings.reduce((sum: number, booking: Booking) => 
+  const selectedDateRevenue = selectedDateBookings.reduce((sum: number, booking: Booking) => 
     sum + parseFloat(booking.totalRentalFee) + parseFloat(booking.totalEntranceFee), 0
   );
   const pendingPayments = allBookings.filter((booking: Booking) => 
     booking.paymentStatus === "Pending" || booking.paymentStatus === "Partial"
   ).length;
+
+  const goToPreviousDay = () => {
+    setSelectedDate(prev => subDays(prev, 1));
+  };
+
+  const goToNextDay = () => {
+    setSelectedDate(prev => addDays(prev, 1));
+  };
+
+  const goToToday = () => {
+    setSelectedDate(new Date());
+  };
 
   return (
     <div className="min-h-screen bg-background p-6">
@@ -59,6 +73,52 @@ export default function Home() {
           </Button>
         </div>
 
+        {/* Date Navigation */}
+        <Card>
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={goToPreviousDay}
+                  data-testid="button-previous-day"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                
+                <div className="text-center">
+                  <h2 className="text-xl font-semibold" data-testid="text-selected-date">
+                    {format(selectedDate, "EEEE, MMMM dd, yyyy")}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    {selectedDateBookings.length} booking{selectedDateBookings.length !== 1 ? 's' : ''} scheduled
+                  </p>
+                </div>
+                
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={goToNextDay}
+                  data-testid="button-next-day"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+              
+              <Button
+                variant="outline"
+                onClick={goToToday}
+                className="gap-2"
+                data-testid="button-today"
+              >
+                <CalendarDays className="h-4 w-4" />
+                Today
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <Card>
@@ -74,22 +134,22 @@ export default function Home() {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Today's Bookings</CardTitle>
+              <CardTitle className="text-sm font-medium">Selected Date Bookings</CardTitle>
               <Clock className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold" data-testid="text-today-bookings">{todayBookings.length}</div>
+              <div className="text-2xl font-bold" data-testid="text-selected-date-bookings">{selectedDateBookings.length}</div>
               <p className="text-xs text-muted-foreground">{format(selectedDate, "MMM dd, yyyy")}</p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Today's Revenue</CardTitle>
+              <CardTitle className="text-sm font-medium">Selected Date Revenue</CardTitle>
               <DollarSign className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold" data-testid="text-today-revenue">₱{todayRevenue.toFixed(2)}</div>
+              <div className="text-2xl font-bold" data-testid="text-selected-date-revenue">₱{selectedDateRevenue.toFixed(2)}</div>
               <p className="text-xs text-muted-foreground">Rental + entrance fees</p>
             </CardContent>
           </Card>
@@ -106,75 +166,93 @@ export default function Home() {
           </Card>
         </div>
 
-        {/* Today's Bookings */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5" />
-              Today's Bookings
-            </CardTitle>
-            <CardDescription>
-              {format(selectedDate, "EEEE, MMMM dd, yyyy")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <div className="text-center py-8 text-muted-foreground">Loading bookings...</div>
-            ) : todayBookings.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                No bookings scheduled for today
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {todayBookings.map((booking: Booking) => (
-                  <div 
-                    key={booking.id} 
-                    className="flex items-center justify-between p-4 border rounded-lg hover-elevate"
-                    data-testid={`card-booking-${booking.id}`}
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="text-sm font-medium">
-                        {booking.fromTime} - {booking.endTime}
-                      </div>
-                      <Badge 
-                        className={RENTAL_TYPE_COLORS[booking.rentalType as keyof typeof RENTAL_TYPE_COLORS]}
-                        data-testid={`badge-rental-type-${booking.id}`}
-                      >
-                        {booking.rentalType}
-                      </Badge>
-                      <div className="text-sm text-muted-foreground">
-                        Courts: {booking.courtNumbers.join(", ")}
-                      </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
-                        <div className="font-medium" data-testid={`text-renter-${booking.id}`}>
-                          {booking.renterName}
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                          {booking.numberOfPlayers} players
-                        </div>
-                      </div>
-                      <Badge 
-                        className={PAYMENT_STATUS_COLORS[booking.paymentStatus as keyof typeof PAYMENT_STATUS_COLORS]}
-                        data-testid={`badge-payment-status-${booking.id}`}
-                      >
-                        {booking.paymentStatus}
-                      </Badge>
-                      <div className="text-right">
-                        <div className="font-medium">₱{parseFloat(booking.totalRentalFee).toFixed(2)}</div>
-                        <div className="text-xs text-muted-foreground">
-                          +₱{parseFloat(booking.totalEntranceFee).toFixed(2)} entrance
-                        </div>
-                      </div>
-                    </div>
+        {/* Tabs for Dashboard and Calendar Views */}
+        <Tabs defaultValue="dashboard" className="space-y-6">
+          <TabsList className="grid w-full grid-cols-2 max-w-md">
+            <TabsTrigger value="dashboard" data-testid="tab-dashboard">
+              Dashboard View
+            </TabsTrigger>
+            <TabsTrigger value="calendar" data-testid="tab-calendar">
+              Calendar View
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="dashboard" className="space-y-6">
+            {/* Bookings List */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Calendar className="h-5 w-5" />
+                  Selected Date Bookings
+                </CardTitle>
+                <CardDescription>
+                  {format(selectedDate, "EEEE, MMMM dd, yyyy")}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {isLoading ? (
+                  <div className="text-center py-8 text-muted-foreground">Loading bookings...</div>
+                ) : selectedDateBookings.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    No bookings scheduled for this date
                   </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                ) : (
+                  <div className="space-y-4">
+                    {selectedDateBookings.map((booking: Booking) => (
+                      <div 
+                        key={booking.id} 
+                        className="flex items-center justify-between p-4 border rounded-lg hover-elevate"
+                        data-testid={`card-booking-${booking.id}`}
+                      >
+                        <div className="flex items-center gap-4">
+                          <div className="text-sm font-medium">
+                            {booking.fromTime} - {booking.endTime}
+                          </div>
+                          <Badge 
+                            className={RENTAL_TYPE_COLORS[booking.rentalType as keyof typeof RENTAL_TYPE_COLORS]}
+                            data-testid={`badge-rental-type-${booking.id}`}
+                          >
+                            {booking.rentalType}
+                          </Badge>
+                          <div className="text-sm text-muted-foreground">
+                            Courts: {booking.courtNumbers.join(", ")}
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-center gap-4">
+                          <div className="text-right">
+                            <div className="font-medium" data-testid={`text-renter-${booking.id}`}>
+                              {booking.renterName}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {booking.numberOfPlayers} players
+                            </div>
+                          </div>
+                          <Badge 
+                            className={PAYMENT_STATUS_COLORS[booking.paymentStatus as keyof typeof PAYMENT_STATUS_COLORS]}
+                            data-testid={`badge-payment-status-${booking.id}`}
+                          >
+                            {booking.paymentStatus}
+                          </Badge>
+                          <div className="text-right">
+                            <div className="font-medium">₱{parseFloat(booking.totalRentalFee).toFixed(2)}</div>
+                            <div className="text-xs text-muted-foreground">
+                              +₱{parseFloat(booking.totalEntranceFee).toFixed(2)} entrance
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="calendar">
+            <CalendarView selectedDate={selectedDate} />
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );
