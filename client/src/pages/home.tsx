@@ -477,6 +477,12 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center gap-3">
+            <Link href="/open-play">
+              <Button variant="outline" className="gap-2" data-testid="button-open-play-management">
+                <Users className="h-4 w-4" />
+                Open Play Management
+              </Button>
+            </Link>
             {user?.role === "System Admin" && (
               <Link href="/users">
                 <Button variant="outline" className="gap-2" data-testid="button-user-management">

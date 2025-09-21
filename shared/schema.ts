@@ -41,6 +41,21 @@ export const bookings = pgTable("bookings", {
   updatedDate: timestamp("updated_date"),
 });
 
+export const openPlayPlayers = pgTable("open_play_players", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  bookingId: varchar("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
+  playerName: text("player_name").notNull(),
+  opFee: decimal("op_fee", { precision: 10, scale: 2 }).notNull(),
+  equipmentFee: decimal("equipment_fee", { precision: 10, scale: 2 }).notNull(),
+  totalAmountPaid: decimal("total_amount_paid", { precision: 10, scale: 2 }).notNull(),
+  paymentMethod: text("payment_method").notNull(),
+  datePaid: text("date_paid").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  createdBy: text("created_by"),
+  lastUpdatedBy: text("last_updated_by"),
+  updatedDate: timestamp("updated_date"),
+});
+
 // Base insert schema for users
 const baseInsertUserSchema = createInsertSchema(users).omit({
   id: true,
@@ -111,6 +126,28 @@ export const insertBookingSchema = baseInsertBookingSchema.refine((data) => {
 // Partial schema for updates
 export const updateBookingSchema = baseInsertBookingSchema.partial();
 
+// Base insert schema for Open Play players
+const baseInsertOpenPlayPlayerSchema = createInsertSchema(openPlayPlayers).omit({
+  id: true,
+  createdAt: true,
+  createdBy: true,
+  lastUpdatedBy: true,
+  updatedDate: true,
+}).extend({
+  bookingId: z.string().min(1, "Booking ID is required"),
+  playerName: z.string().min(1, "Player name is required"),
+  opFee: z.string().min(1, "OP fee is required"),
+  equipmentFee: z.string().min(1, "Equipment fee is required"),
+  totalAmountPaid: z.string().min(1, "Total amount paid is required"),
+  paymentMethod: z.string().min(1, "Payment method is required"),
+  datePaid: z.string().min(1, "Date paid is required"),
+});
+
+export const insertOpenPlayPlayerSchema = baseInsertOpenPlayPlayerSchema;
+
+// Partial schema for updates
+export const updateOpenPlayPlayerSchema = baseInsertOpenPlayPlayerSchema.partial();
+
 // Helper function for time conversion
 function timeToMinutes(time: string): number {
   const [hours, minutes] = time.split(':').map(Number);
@@ -123,6 +160,8 @@ export type ResetPassword = z.infer<typeof resetPasswordSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertBooking = z.infer<typeof insertBookingSchema>;
 export type Booking = typeof bookings.$inferSelect;
+export type InsertOpenPlayPlayer = z.infer<typeof insertOpenPlayPlayerSchema>;
+export type OpenPlayPlayer = typeof openPlayPlayers.$inferSelect;
 
 // Rental type options
 export const RENTAL_TYPES = [

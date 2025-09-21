@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertBookingSchema, updateBookingSchema, insertUserSchema, updateUserSchema, resetPasswordSchema } from "@shared/schema";
+import { insertBookingSchema, updateBookingSchema, insertUserSchema, updateUserSchema, resetPasswordSchema, insertOpenPlayPlayerSchema, updateOpenPlayPlayerSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Helper function to remove password from user objects
@@ -340,6 +340,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete booking" });
+    }
+  });
+
+  // Open Play Player routes
+  app.get("/api/open-play-players/booking/:bookingId", requireAuth, async (req, res) => {
+    try {
+      const { bookingId } = req.params;
+      const players = await storage.getOpenPlayPlayersByBooking(bookingId);
+      res.json(players);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch open play players" });
+    }
+  });
+
+  app.get("/api/open-play-players/:id", requireAuth, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const player = await storage.getOpenPlayPlayer(id);
+      if (!player) {
+        return res.status(404).json({ error: "Open play player not found" });
+      }
+      res.json(player);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch open play player" });
+    }
+  });
+
+  app.post("/api/open-play-players", requireAuth, async (req, res) => {
+    try {
+      const validatedData = insertOpenPlayPlayerSchema.parse(req.body);
+      
+      // Add audit trail information for creation
+      const dataWithAudit = {
+        ...validatedData,
+        createdBy: (req as any).user.username,
+      };
+      
+      const player = await storage.createOpenPlayPlayer(dataWithAudit);
+      res.status(201).json(player);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid open play player data" });
+    }
+  });
+
+  app.put("/api/open-play-players/:id", requireAuth, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const validatedData = updateOpenPlayPlayerSchema.parse(req.body);
+      
+      // Add audit trail information for updates
+      const updateDataWithAudit = {
+        ...validatedData,
+        lastUpdatedBy: (req as any).user.username,
+        updatedDate: new Date(),
+      };
+      
+      const player = await storage.updateOpenPlayPlayer(id, updateDataWithAudit);
+      if (!player) {
+        return res.status(404).json({ error: "Open play player not found" });
+      }
+      res.json(player);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid open play player data" });
+    }
+  });
+
+  app.delete("/api/open-play-players/:id", requireAuth, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const deleted = await storage.deleteOpenPlayPlayer(id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Open play player not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete open play player" });
     }
   });
 

@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import Home from "@/pages/home";
 import UserManagement from "@/pages/user-management";
+import OpenPlayManagement from "@/pages/open-play-management";
 import Login from "@/pages/login";
 import NotFound from "@/pages/not-found";
 
@@ -32,6 +33,7 @@ function AuthenticatedRoutes() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/users" component={UserManagement} />
+      <Route path="/open-play" component={OpenPlayManagement} />
       {/* Fallback to 404 for authenticated users */}
       <Route component={NotFound} />
     </Switch>
@@ -63,6 +65,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/users" component={UserManagement} />
+      <Route path="/open-play" component={OpenPlayManagement} />
       <Route component={NotFound} />
     </Switch>
   );

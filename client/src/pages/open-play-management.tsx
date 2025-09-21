@@ -1,0 +1,739 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { format } from "date-fns";
+import { Eye, Home, Users, Plus, Pencil, Trash2 } from "lucide-react";
+import { Link } from "wouter";
+
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { insertOpenPlayPlayerSchema, updateOpenPlayPlayerSchema, PAYMENT_METHODS } from "@shared/schema";
+import type { Booking, OpenPlayPlayer, InsertOpenPlayPlayer } from "@shared/schema";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+
+function OpenPlayManagementContent() {
+  const { toast } = useToast();
+  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
+  const [isAddPlayerDialogOpen, setIsAddPlayerDialogOpen] = useState(false);
+  const [isEditPlayerDialogOpen, setIsEditPlayerDialogOpen] = useState(false);
+  const [selectedPlayer, setSelectedPlayer] = useState<OpenPlayPlayer | null>(null);
+
+  // Fetch all bookings
+  const { data: allBookings = [], isLoading } = useQuery<Booking[]>({
+    queryKey: ["/api/bookings"],
+  });
+
+  // Fetch players for selected booking
+  const { data: players = [], isLoading: isLoadingPlayers } = useQuery<OpenPlayPlayer[]>({
+    queryKey: ["/api/open-play-players/booking", selectedBooking?.id],
+    enabled: !!selectedBooking?.id,
+  });
+
+  // Filter for Open Play bookings only
+  const openPlayBookings = allBookings.filter(booking => 
+    booking.rentalType === "Open Play" && booking.status !== "cancelled"
+  );
+
+  // Add player form
+  const addPlayerForm = useForm<InsertOpenPlayPlayer>({
+    resolver: zodResolver(insertOpenPlayPlayerSchema),
+    defaultValues: {
+      bookingId: "",
+      playerName: "",
+      opFee: "",
+      equipmentFee: "",
+      totalAmountPaid: "",
+      paymentMethod: "Cash",
+      datePaid: new Date().toISOString().split('T')[0],
+    },
+  });
+
+  // Edit player form
+  const editPlayerForm = useForm<InsertOpenPlayPlayer>({
+    resolver: zodResolver(updateOpenPlayPlayerSchema),
+    defaultValues: {
+      bookingId: "",
+      playerName: "",
+      opFee: "",
+      equipmentFee: "",
+      totalAmountPaid: "",
+      paymentMethod: "Cash",
+      datePaid: new Date().toISOString().split('T')[0],
+    },
+  });
+
+  // Mutations
+  const createPlayerMutation = useMutation({
+    mutationFn: (data: InsertOpenPlayPlayer) => {
+      console.log("API request starting with data:", data);
+      return apiRequest("POST", "/api/open-play-players", data);
+    },
+    onSuccess: (result) => {
+      console.log("Player creation successful:", result);
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", selectedBooking?.id] });
+      setIsAddPlayerDialogOpen(false);
+      addPlayerForm.reset();
+      toast({
+        title: "Player added",
+        description: "Player has been successfully added to the Open Play session.",
+      });
+    },
+    onError: (error: any) => {
+      console.error("Player creation failed:", error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to add player",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updatePlayerMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<InsertOpenPlayPlayer> }) => 
+      apiRequest("PUT", `/api/open-play-players/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", selectedBooking?.id] });
+      setIsEditPlayerDialogOpen(false);
+      setSelectedPlayer(null);
+      editPlayerForm.reset();
+      toast({
+        title: "Player updated",
+        description: "Player details have been successfully updated.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update player",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deletePlayerMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/open-play-players/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", selectedBooking?.id] });
+      toast({
+        title: "Player deleted",
+        description: "Player has been successfully removed from the Open Play session.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete player",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleViewDetails = (booking: Booking) => {
+    setSelectedBooking(booking);
+    setIsDetailsDialogOpen(true);
+  };
+
+  const handleAddPlayer = () => {
+    if (selectedBooking) {
+      console.log("Opening add player dialog for booking:", selectedBooking.id);
+      addPlayerForm.reset({
+        bookingId: selectedBooking.id,
+        playerName: "",
+        opFee: "",
+        equipmentFee: "",
+        totalAmountPaid: "",
+        paymentMethod: "Cash",
+        datePaid: new Date().toISOString().split('T')[0],
+      });
+      setIsAddPlayerDialogOpen(true);
+    }
+  };
+
+  const handleEditPlayer = (player: OpenPlayPlayer) => {
+    setSelectedPlayer(player);
+    editPlayerForm.reset({
+      bookingId: player.bookingId,
+      playerName: player.playerName,
+      opFee: player.opFee,
+      equipmentFee: player.equipmentFee,
+      totalAmountPaid: player.totalAmountPaid,
+      paymentMethod: player.paymentMethod,
+      datePaid: player.datePaid,
+    });
+    setIsEditPlayerDialogOpen(true);
+  };
+
+  const handleDeletePlayer = (playerId: string) => {
+    deletePlayerMutation.mutate(playerId);
+  };
+
+  const onAddPlayer = (data: InsertOpenPlayPlayer) => {
+    console.log("onAddPlayer called with data:", data);
+    // Calculate total amount paid from OP fee and equipment fee
+    const opFee = parseFloat(data.opFee) || 0;
+    const equipmentFee = parseFloat(data.equipmentFee) || 0;
+    const totalAmountPaid = (opFee + equipmentFee).toFixed(2);
+    
+    const playerData = {
+      ...data,
+      totalAmountPaid,
+    };
+    console.log("Sending player data to API:", playerData);
+    
+    createPlayerMutation.mutate(playerData);
+  };
+
+  const onEditPlayer = (data: InsertOpenPlayPlayer) => {
+    if (!selectedPlayer) return;
+    
+    // Calculate total amount paid from OP fee and equipment fee
+    const opFee = parseFloat(data.opFee) || 0;
+    const equipmentFee = parseFloat(data.equipmentFee) || 0;
+    const totalAmountPaid = (opFee + equipmentFee).toFixed(2);
+    
+    updatePlayerMutation.mutate({
+      id: selectedPlayer.id,
+      data: {
+        ...data,
+        totalAmountPaid,
+      },
+    });
+  };
+
+  const getPaymentStatusColor = (status: string) => {
+    switch (status) {
+      case "Paid":
+        return "bg-green-500 hover:bg-green-600";
+      case "Pending":
+        return "bg-yellow-500 hover:bg-yellow-600";
+      case "Partial":
+        return "bg-orange-500 hover:bg-orange-600";
+      default:
+        return "bg-gray-500 hover:bg-gray-600";
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-lg">Loading Open Play bookings...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto p-6 space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-primary">Open Play Management</h1>
+          <p className="text-muted-foreground mt-2">
+            Manage Open Play bookings and player details
+          </p>
+        </div>
+        <Button asChild variant="outline" data-testid="button-back-home">
+          <Link href="/">
+            <Home className="mr-2 h-4 w-4" />
+            Back to Dashboard
+          </Link>
+        </Button>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Open Play Bookings</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-total-bookings">{openPlayBookings.length}</div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-total-revenue">
+              ₱{openPlayBookings.reduce((sum, booking) => sum + parseFloat(booking.totalAmountToPay), 0).toFixed(2)}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Paid Bookings</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-paid-bookings">
+              {openPlayBookings.filter(b => b.paymentStatus === "Paid").length}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Pending Payments</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-pending-payments">
+              {openPlayBookings.filter(b => b.paymentStatus === "Pending" || b.paymentStatus === "Partial").length}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Open Play Bookings Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Open Play Bookings</CardTitle>
+          <CardDescription>
+            All Open Play bookings. Click on a booking to manage player details.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {openPlayBookings.length === 0 ? (
+            <div className="text-center py-8">
+              <Users className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-semibold mb-2">No Open Play Bookings</h3>
+              <p className="text-muted-foreground">
+                There are currently no Open Play bookings in the system.
+              </p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Time</TableHead>
+                  <TableHead>Courts</TableHead>
+                  <TableHead>Renter</TableHead>
+                  <TableHead>Players</TableHead>
+                  <TableHead>Total Amount</TableHead>
+                  <TableHead>Payment Status</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {openPlayBookings.map((booking) => (
+                  <TableRow key={booking.id}>
+                    <TableCell data-testid={`text-booking-date-${booking.id}`}>
+                      {format(new Date(booking.date), "MMM dd, yyyy")}
+                    </TableCell>
+                    <TableCell data-testid={`text-booking-time-${booking.id}`}>
+                      {booking.fromTime} - {booking.endTime}
+                    </TableCell>
+                    <TableCell data-testid={`text-booking-courts-${booking.id}`}>
+                      {booking.courtNumbers.join(", ")}
+                    </TableCell>
+                    <TableCell data-testid={`text-booking-renter-${booking.id}`}>
+                      {booking.renterName}
+                    </TableCell>
+                    <TableCell data-testid={`text-booking-players-${booking.id}`}>
+                      {booking.numberOfPlayers}
+                    </TableCell>
+                    <TableCell data-testid={`text-booking-amount-${booking.id}`}>
+                      ₱{parseFloat(booking.totalAmountToPay).toFixed(2)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge className={getPaymentStatusColor(booking.paymentStatus)} data-testid={`badge-payment-status-${booking.id}`}>
+                        {booking.paymentStatus}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleViewDetails(booking)}
+                        data-testid={`button-view-details-${booking.id}`}
+                      >
+                        <Eye className="h-4 w-4 mr-1" />
+                        View Details
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Details Dialog with Player Management */}
+      <Dialog open={isDetailsDialogOpen} onOpenChange={setIsDetailsDialogOpen}>
+        <DialogContent className="max-w-6xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Open Play Details</DialogTitle>
+            <DialogDescription>
+              Booking details and player management for {selectedBooking?.renterName}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-6">
+            {/* Booking Details */}
+            {selectedBooking && (
+              <div className="grid grid-cols-2 gap-4 p-4 bg-muted rounded-lg">
+                <div>
+                  <label className="text-sm font-medium">Date:</label>
+                  <p>{format(new Date(selectedBooking.date), "MMMM dd, yyyy")}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Time:</label>
+                  <p>{selectedBooking.fromTime} - {selectedBooking.endTime}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Courts:</label>
+                  <p>{selectedBooking.courtNumbers.join(", ")}</p>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Total Amount:</label>
+                  <p>₱{parseFloat(selectedBooking.totalAmountToPay).toFixed(2)}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Player Management Section */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-semibold">Player Management</h3>
+                <Button onClick={handleAddPlayer} data-testid="button-add-player">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Player
+                </Button>
+              </div>
+
+              {isLoadingPlayers ? (
+                <div className="text-center py-4">Loading players...</div>
+              ) : players.length === 0 ? (
+                <div className="text-center py-8">
+                  <Users className="mx-auto h-8 w-8 text-muted-foreground mb-4" />
+                  <p className="text-muted-foreground">No players added yet. Click "Add Player" to get started.</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Player Name</TableHead>
+                      <TableHead>OP Fee</TableHead>
+                      <TableHead>Equipment Fee</TableHead>
+                      <TableHead>Total Amount Paid</TableHead>
+                      <TableHead>Payment Method</TableHead>
+                      <TableHead>Date Paid</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {players.map((player) => (
+                      <TableRow key={player.id}>
+                        <TableCell data-testid={`text-player-name-${player.id}`}>
+                          {player.playerName}
+                        </TableCell>
+                        <TableCell data-testid={`text-player-op-fee-${player.id}`}>
+                          ₱{parseFloat(player.opFee).toFixed(2)}
+                        </TableCell>
+                        <TableCell data-testid={`text-player-equipment-fee-${player.id}`}>
+                          ₱{parseFloat(player.equipmentFee).toFixed(2)}
+                        </TableCell>
+                        <TableCell data-testid={`text-player-total-amount-${player.id}`}>
+                          ₱{parseFloat(player.totalAmountPaid).toFixed(2)}
+                        </TableCell>
+                        <TableCell data-testid={`text-player-payment-method-${player.id}`}>
+                          {player.paymentMethod}
+                        </TableCell>
+                        <TableCell data-testid={`text-player-date-paid-${player.id}`}>
+                          {format(new Date(player.datePaid), "MMM dd, yyyy")}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex space-x-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleEditPlayer(player)}
+                              data-testid={`button-edit-player-${player.id}`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  data-testid={`button-delete-player-${player.id}`}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Delete Player</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Are you sure you want to delete {player.playerName}? This action cannot be undone.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => handleDeletePlayer(player.id)}
+                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                  >
+                                    Delete
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Player Dialog */}
+      <Dialog open={isAddPlayerDialogOpen} onOpenChange={setIsAddPlayerDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Player</DialogTitle>
+            <DialogDescription>Add a new player to this Open Play session.</DialogDescription>
+          </DialogHeader>
+          <Form {...addPlayerForm}>
+            <form onSubmit={addPlayerForm.handleSubmit(onAddPlayer)} className="space-y-4">
+              <FormField
+                control={addPlayerForm.control}
+                name="playerName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Player Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Enter player name" {...field} data-testid="input-add-player-name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={addPlayerForm.control}
+                  name="opFee"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>OP Fee</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-op-fee" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={addPlayerForm.control}
+                  name="equipmentFee"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Equipment Fee</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-equipment-fee" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <FormField
+                control={addPlayerForm.control}
+                name="paymentMethod"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Payment Method</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-add-payment-method">
+                          <SelectValue placeholder="Select payment method" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {PAYMENT_METHODS.map((method) => (
+                          <SelectItem key={method} value={method}>
+                            {method}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={addPlayerForm.control}
+                name="datePaid"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Date Paid</FormLabel>
+                    <FormControl>
+                      <Input type="date" {...field} data-testid="input-add-date-paid" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="flex justify-end space-x-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsAddPlayerDialogOpen(false)}
+                  data-testid="button-cancel-add-player"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={createPlayerMutation.isPending}
+                  data-testid="button-save-add-player"
+                >
+                  {createPlayerMutation.isPending ? "Adding..." : "Add Player"}
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Player Dialog */}
+      <Dialog open={isEditPlayerDialogOpen} onOpenChange={setIsEditPlayerDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Player</DialogTitle>
+            <DialogDescription>Update player details for this Open Play session.</DialogDescription>
+          </DialogHeader>
+          <Form {...editPlayerForm}>
+            <form onSubmit={editPlayerForm.handleSubmit(onEditPlayer)} className="space-y-4">
+              <FormField
+                control={editPlayerForm.control}
+                name="playerName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Player Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Enter player name" {...field} data-testid="input-edit-player-name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={editPlayerForm.control}
+                  name="opFee"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>OP Fee</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-edit-op-fee" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={editPlayerForm.control}
+                  name="equipmentFee"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Equipment Fee</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-edit-equipment-fee" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <FormField
+                control={editPlayerForm.control}
+                name="paymentMethod"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Payment Method</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-edit-payment-method">
+                          <SelectValue placeholder="Select payment method" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {PAYMENT_METHODS.map((method) => (
+                          <SelectItem key={method} value={method}>
+                            {method}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={editPlayerForm.control}
+                name="datePaid"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Date Paid</FormLabel>
+                    <FormControl>
+                      <Input type="date" {...field} data-testid="input-edit-date-paid" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="flex justify-end space-x-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsEditPlayerDialogOpen(false)}
+                  data-testid="button-cancel-edit-player"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={updatePlayerMutation.isPending}
+                  data-testid="button-save-edit-player"
+                >
+                  {updatePlayerMutation.isPending ? "Updating..." : "Update Player"}
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export default function OpenPlayManagement() {
+  return (
+    <ProtectedRoute>
+      <OpenPlayManagementContent />
+    </ProtectedRoute>
+  );
+}

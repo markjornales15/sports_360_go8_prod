@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type UpdateUser, type ResetPassword, type Booking, type InsertBooking, users, bookings } from "@shared/schema";
+import { type User, type InsertUser, type UpdateUser, type ResetPassword, type Booking, type InsertBooking, type OpenPlayPlayer, type InsertOpenPlayPlayer, users, bookings, openPlayPlayers } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -25,6 +25,13 @@ export interface IStorage {
   updateBooking(id: string, booking: Partial<InsertBooking>): Promise<Booking | undefined>;
   deleteBooking(id: string): Promise<boolean>;
   checkBookingConflicts(date: string, fromTime: string, endTime: string, courtNumbers: string[], opts?: { excludeId?: string; excludeStatuses?: string[]; ignoreRenterName?: string }): Promise<Booking[]>;
+  
+  // Open Play Player methods
+  getOpenPlayPlayersByBooking(bookingId: string): Promise<OpenPlayPlayer[]>;
+  getOpenPlayPlayer(id: string): Promise<OpenPlayPlayer | undefined>;
+  createOpenPlayPlayer(player: InsertOpenPlayPlayer): Promise<OpenPlayPlayer>;
+  updateOpenPlayPlayer(id: string, player: Partial<InsertOpenPlayPlayer>): Promise<OpenPlayPlayer | undefined>;
+  deleteOpenPlayPlayer(id: string): Promise<boolean>;
 }
 
 // MemStorage class removed - using DatabaseStorage with PostgreSQL
@@ -189,6 +196,41 @@ export class DatabaseStorage implements IStorage {
   private timeToMinutes(time: string): number {
     const [hours, minutes] = time.split(':').map(Number);
     return hours * 60 + minutes;
+  }
+
+  // Open Play Player methods
+  async getOpenPlayPlayersByBooking(bookingId: string): Promise<OpenPlayPlayer[]> {
+    return await db.select().from(openPlayPlayers).where(eq(openPlayPlayers.bookingId, bookingId));
+  }
+
+  async getOpenPlayPlayer(id: string): Promise<OpenPlayPlayer | undefined> {
+    const [player] = await db.select().from(openPlayPlayers).where(eq(openPlayPlayers.id, id));
+    return player || undefined;
+  }
+
+  async createOpenPlayPlayer(insertPlayer: InsertOpenPlayPlayer): Promise<OpenPlayPlayer> {
+    const [player] = await db
+      .insert(openPlayPlayers)
+      .values(insertPlayer)
+      .returning();
+    return player;
+  }
+
+  async updateOpenPlayPlayer(id: string, updateData: Partial<InsertOpenPlayPlayer>): Promise<OpenPlayPlayer | undefined> {
+    const [updatedPlayer] = await db
+      .update(openPlayPlayers)
+      .set(updateData)
+      .where(eq(openPlayPlayers.id, id))
+      .returning();
+    return updatedPlayer || undefined;
+  }
+
+  async deleteOpenPlayPlayer(id: string): Promise<boolean> {
+    const result = await db
+      .delete(openPlayPlayers)
+      .where(eq(openPlayPlayers.id, id))
+      .returning();
+    return result.length > 0;
   }
 }
 
