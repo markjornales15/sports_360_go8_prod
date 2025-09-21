@@ -49,8 +49,8 @@ export default function CalendarView({ selectedDate, onEditBooking, onAddBooking
     const [startHour] = booking.fromTime.split(':').map(Number);
     let endHour = booking.endTime.split(':').map(Number)[0];
     
-    // Handle special case for 23:59 (treat as next day 00:00 for duration calculation)
-    if (booking.endTime === "23:59") {
+    // Handle special case for 00:00 (treat as next day midnight for duration calculation)
+    if (booking.endTime === "00:00") {
       endHour = 24;
     }
     

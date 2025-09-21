@@ -119,9 +119,17 @@ export class DatabaseStorage implements IStorage {
       // Check if times overlap
       // Convert times to minutes for easier comparison
       const newStart = this.timeToMinutes(fromTime);
-      const newEnd = this.timeToMinutes(endTime);
+      let newEnd = this.timeToMinutes(endTime);
       const existingStart = this.timeToMinutes(booking.fromTime);
-      const existingEnd = this.timeToMinutes(booking.endTime);
+      let existingEnd = this.timeToMinutes(booking.endTime);
+      
+      // Handle midnight (00:00) as next day
+      if (endTime === "00:00") {
+        newEnd = 24 * 60; // Next day midnight
+      }
+      if (booking.endTime === "00:00") {
+        existingEnd = 24 * 60; // Next day midnight
+      }
       
       // Times overlap if: new starts before existing ends AND new ends after existing starts
       const timesOverlap = newStart < existingEnd && newEnd > existingStart;

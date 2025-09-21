@@ -237,19 +237,22 @@ export default function Home() {
 
   // Auto-calculate values based on current form state
   const calculatedHours = calculateHours(watchedFromTime, watchedEndTime);
-  const calculatedRentalFee = calculateRentalFee(watchedRentalType, watchedFromTime, watchedEndTime, calculatedHours);
+  const baseRentalFee = calculateRentalFee(watchedRentalType, watchedFromTime, watchedEndTime, calculatedHours);
   const calculatedEntranceFee = calculateEntranceFee(watchedRentalType, watchedFromTime, watchedEndTime, watchedNumberOfPlayers);
   
   // Calculate additional rental fees
   const calculatedRegularPaddleFee = watchedRegularPaddleQty * 50;
   const calculatedBrandedPaddleFee = watchedBrandedPaddleQty * 100;
   const calculatedLockerFee = watchedLockerQty * 50;
+  
+  // Include extras in total rental fee
+  const calculatedRentalFee = baseRentalFee + calculatedRegularPaddleFee + calculatedBrandedPaddleFee + calculatedLockerFee;
 
   // Auto-update calculated values when dependencies change
   useEffect(() => {
     form.setValue("totalHours", calculatedHours);
     form.setValue("totalRentalFee", calculatedRentalFee.toString());
-  }, [watchedFromTime, watchedEndTime, watchedRentalType, calculatedHours, calculatedRentalFee, form]);
+  }, [watchedFromTime, watchedEndTime, watchedRentalType, watchedRegularPaddleQty, watchedBrandedPaddleQty, watchedLockerQty, calculatedHours, calculatedRentalFee, form]);
 
   useEffect(() => {
     form.setValue("totalEntranceFee", calculatedEntranceFee.toString());
@@ -363,8 +366,8 @@ export default function Home() {
     const [hours] = time.split(':').map(Number);
     let endTime: string;
     if (hours >= 23) {
-      // Handle end-of-day boundary case
-      endTime = "23:59";
+      // Handle end-of-day boundary case - use 00:00 for midnight
+      endTime = "00:00";
     } else {
       const endHour = hours + 1;
       endTime = `${endHour.toString().padStart(2, '0')}:00`;
@@ -381,8 +384,11 @@ export default function Home() {
       totalHours: 1,
       renterName: "",
       numberOfPlayers: 2,
-      totalRentalFee: "450",
-      totalEntranceFee: "100",
+      totalRentalFee: "400",
+      totalEntranceFee: "0",
+      regularPaddleQty: 0,
+      brandedPaddleQty: 0,
+      lockerQty: 0,
       paymentStatus: "Pending",
       paymentMethod: "Cash",
       referenceNo: "",
