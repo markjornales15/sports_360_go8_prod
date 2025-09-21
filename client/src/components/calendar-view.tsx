@@ -23,21 +23,25 @@ export default function CalendarView({ selectedDate }: CalendarViewProps) {
     queryKey: ["/api/bookings/by-date", dateString],
   });
 
-  // Create a map of bookings by time and court
+  // Create a map of bookings by time and court, covering all hours in the booking duration
   const bookingGrid = new Map<string, Booking>();
   bookings.forEach(booking => {
+    // Parse start and end times
+    const [startHour] = booking.fromTime.split(':').map(Number);
+    const [endHour] = booking.endTime.split(':').map(Number);
+    
+    // Mark all hours from start to end (exclusive) for each court
     booking.courtNumbers.forEach(court => {
-      const key = `${booking.fromTime}-${court}`;
-      bookingGrid.set(key, booking);
+      for (let hour = startHour; hour < endHour; hour++) {
+        const timeSlot = `${hour.toString().padStart(2, '0')}:00`;
+        const key = `${timeSlot}-${court}`;
+        bookingGrid.set(key, booking);
+      }
     });
   });
 
-  // Generate time slots from 7:00 to 23:00
-  const timeSlots = [];
-  for (let hour = 7; hour <= 22; hour++) {
-    const time = `${hour.toString().padStart(2, '0')}:00`;
-    timeSlots.push(time);
-  }
+  // Use time slots from shared schema to ensure consistency
+  const timeSlots = TIME_SLOTS;
 
   const courts = COURT_NUMBERS;
 
