@@ -234,8 +234,12 @@ export default function Home() {
         // If it spans multiple periods or falls outside defined periods, use higher rate
         return numberOfPlayers * 250;
       }
+    } else if (rentalType === "Beginners Clinic") {
+      return numberOfPlayers * 350; // 350 per player
+    } else if (rentalType === "Private Coaching") {
+      return numberOfPlayers * 750; // 750 per player
     }
-    return 0; // No entrance fee for other types
+    return 0; // No entrance fee for Court Rental
   };
 
   // Auto-calculate values based on current form state
@@ -243,13 +247,19 @@ export default function Home() {
   const baseRentalFee = calculateRentalFee(watchedRentalType, watchedFromTime, watchedEndTime, calculatedHours);
   const calculatedEntranceFee = calculateEntranceFee(watchedRentalType, watchedFromTime, watchedEndTime, watchedNumberOfPlayers);
   
-  // Calculate additional rental fees
-  const calculatedRegularPaddleFee = watchedRegularPaddleQty * 50;
-  const calculatedBrandedPaddleFee = watchedBrandedPaddleQty * 100;
-  const calculatedLockerFee = watchedLockerQty * 50;
+  // Calculate additional rental fees (with defaults to prevent NaN)
+  const calculatedRegularPaddleFee = (watchedRegularPaddleQty || 0) * 50;
+  const calculatedBrandedPaddleFee = (watchedBrandedPaddleQty || 0) * 100;
+  const calculatedLockerFee = (watchedLockerQty || 0) * 50;
   
-  // Include extras in total rental fee
-  const calculatedRentalFee = baseRentalFee + calculatedRegularPaddleFee + calculatedBrandedPaddleFee + calculatedLockerFee;
+  // Keep base rental fee separate from additional items
+  const calculatedRentalFee = baseRentalFee || 0;
+  
+  // Calculate total of additional rental items
+  const totalAdditionalFees = calculatedRegularPaddleFee + calculatedBrandedPaddleFee + calculatedLockerFee;
+  
+  // Calculate total amount to pay (rental fee + entrance fee + additional items) (ensure no NaN values)
+  const totalAmountToPay = (calculatedRentalFee || 0) + (calculatedEntranceFee || 0) + totalAdditionalFees;
 
   // Auto-update calculated values when dependencies change
   useEffect(() => {
@@ -946,7 +956,7 @@ export default function Home() {
                     name="totalEntranceFee"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Total Entrance Fee (Open Play: 150/player 7AM-12NN, 250/player 4PM-12MN)</FormLabel>
+                        <FormLabel>Total Entrance Fee (Beginners Clinic: 350/player, Private Coaching: 750/player, Open Play: 150/player 7AM-12NN, 250/player 4PM-12MN)</FormLabel>
                         <FormControl>
                           <div className="relative">
                             <Input 
@@ -1043,11 +1053,26 @@ export default function Home() {
                         {calculatedBrandedPaddleFee > 0 && <div>Branded Paddles: PHP {calculatedBrandedPaddleFee}</div>}
                         {calculatedLockerFee > 0 && <div>Lockers: PHP {calculatedLockerFee}</div>}
                         <div className="font-semibold pt-2 border-t border-border/50">
-                          Total Additional: PHP {calculatedRegularPaddleFee + calculatedBrandedPaddleFee + calculatedLockerFee}
+                          Total Additional: PHP {totalAdditionalFees}
                         </div>
                       </div>
                     </div>
                   )}
+                </div>
+
+                {/* Total Amount to Pay */}
+                <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-lg font-semibold text-primary">Total Amount to Pay:</h3>
+                    <div className="text-2xl font-bold text-primary" data-testid="text-total-amount">
+                      PHP {totalAmountToPay.toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-2">
+                    {calculatedRentalFee > 0 && `Rental Fee: PHP ${calculatedRentalFee}`}
+                    {calculatedRentalFee > 0 && calculatedEntranceFee > 0 && ` + `}
+                    {calculatedEntranceFee > 0 && `Entrance Fee: PHP ${calculatedEntranceFee}`}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
