@@ -65,6 +65,8 @@ export class MemStorage implements IStorage {
       ...insertBooking,
       id,
       createdAt: new Date(),
+      referenceNo: insertBooking.referenceNo ?? null,
+      notes: insertBooking.notes ?? null,
     };
     this.bookings.set(id, booking);
     return booking;
