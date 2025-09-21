@@ -4,11 +4,18 @@ import { storage } from "./storage";
 import { insertBookingSchema, updateBookingSchema, insertUserSchema, updateUserSchema, resetPasswordSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Helper function to remove password from user objects
+  const sanitizeUser = (user: any) => {
+    const { password, ...userWithoutPassword } = user;
+    return userWithoutPassword;
+  };
+
   // User management routes
   app.get("/api/users", async (req, res) => {
     try {
       const users = await storage.getAllUsers();
-      res.json(users);
+      const sanitizedUsers = users.map(sanitizeUser);
+      res.json(sanitizedUsers);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch users" });
     }
@@ -21,7 +28,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
-      res.json(user);
+      res.json(sanitizeUser(user));
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch user" });
     }
@@ -38,7 +45,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const user = await storage.createUser(validatedData);
-      res.status(201).json(user);
+      res.status(201).json(sanitizeUser(user));
     } catch (error) {
       console.error("POST /api/users - error:", error);
       if (error instanceof Error) {
@@ -66,7 +73,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
-      res.json(user);
+      res.json(sanitizeUser(user));
     } catch (error) {
       res.status(400).json({ error: "Invalid user data" });
     }
@@ -95,7 +102,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
-      res.json(user);
+      res.json(sanitizeUser(user));
     } catch (error) {
       res.status(500).json({ error: "Failed to suspend user" });
     }
