@@ -21,6 +21,9 @@ export const bookings = pgTable("bookings", {
   numberOfPlayers: integer("number_of_players").notNull(),
   totalRentalFee: decimal("total_rental_fee", { precision: 10, scale: 2 }).notNull(),
   totalEntranceFee: decimal("total_entrance_fee", { precision: 10, scale: 2 }).notNull(),
+  regularPaddleQty: integer("regular_paddle_qty").notNull().default(0),
+  brandedPaddleQty: integer("branded_paddle_qty").notNull().default(0),
+  lockerQty: integer("locker_qty").notNull().default(0),
   paymentStatus: text("payment_status").notNull(),
   paymentMethod: text("payment_method").notNull(),
   referenceNo: text("reference_no"),
@@ -51,6 +54,9 @@ const baseInsertBookingSchema = createInsertSchema(bookings).omit({
   numberOfPlayers: z.number().min(1, "Number of players must be at least 1"),
   totalRentalFee: z.string().min(1, "Total rental fee is required"),
   totalEntranceFee: z.string().min(1, "Total entrance fee is required"),
+  regularPaddleQty: z.number().min(0, "Regular paddle quantity must be 0 or more"),
+  brandedPaddleQty: z.number().min(0, "Branded paddle quantity must be 0 or more"),
+  lockerQty: z.number().min(0, "Locker quantity must be 0 or more"),
   paymentStatus: z.string().min(1, "Payment status is required"),
   paymentMethod: z.string().min(1, "Payment method is required"),
   paymentReceivedBy: z.string().min(1, "Payment received by is required"),
@@ -59,8 +65,8 @@ const baseInsertBookingSchema = createInsertSchema(bookings).omit({
 
 export const insertBookingSchema = baseInsertBookingSchema.refine((data) => {
   // Time validation: fromTime should not be greater than endTime
-  if (data.endTime === "23:59") {
-    // Special case: 23:59 is treated as next day 00:00
+  if (data.endTime === "00:00") {
+    // Special case: 00:00 is treated as next day midnight
     return true;
   }
   
@@ -110,9 +116,19 @@ export const PAYMENT_RECEIVED_BY = ["Landy", "Aaron", "Camille", "Others"] as co
 // Booking status options
 export const BOOKING_STATUS = ["active", "cancelled"] as const;
 
-// Time slots (7AM to 11PM, plus 23:59 for overnight bookings)
-export const TIME_SLOTS = [
+// Time slots for "From Time" (7AM to 11PM)
+export const FROM_TIME_SLOTS = [
   "07:00", "08:00", "09:00", "10:00", "11:00", "12:00",
   "13:00", "14:00", "15:00", "16:00", "17:00", "18:00",
-  "19:00", "20:00", "21:00", "22:00", "23:00", "23:59"
+  "19:00", "20:00", "21:00", "22:00", "23:00"
 ] as const;
+
+// Time slots for "To Time" (8AM to Midnight)
+export const TO_TIME_SLOTS = [
+  "08:00", "09:00", "10:00", "11:00", "12:00", "13:00",
+  "14:00", "15:00", "16:00", "17:00", "18:00", "19:00",
+  "20:00", "21:00", "22:00", "23:00", "00:00"
+] as const;
+
+// Combined time slots for backwards compatibility
+export const TIME_SLOTS = FROM_TIME_SLOTS;
