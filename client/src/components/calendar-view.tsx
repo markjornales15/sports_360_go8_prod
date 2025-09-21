@@ -6,10 +6,10 @@ import type { Booking } from "@shared/schema";
 import { COURT_NUMBERS, TIME_SLOTS } from "@shared/schema";
 
 const RENTAL_TYPE_COLORS = {
-  "Court Rental": "bg-green-200/20 border-green-300 text-green-800 dark:bg-green-900/20 dark:border-green-700 dark:text-green-200",
-  "Beginners Clinic": "bg-orange-200/20 border-orange-300 text-orange-800 dark:bg-orange-900/20 dark:border-orange-700 dark:text-orange-200",
-  "Private Coaching": "bg-purple-200/20 border-purple-300 text-purple-800 dark:bg-purple-900/20 dark:border-purple-700 dark:text-purple-200",
-  "Open Play": "bg-cyan-200/20 border-cyan-300 text-cyan-800 dark:bg-cyan-900/20 dark:border-cyan-700 dark:text-cyan-200"
+  "Court Rental": "bg-orange-200/20 border-orange-300 text-orange-800 dark:bg-orange-900/20 dark:border-orange-700 dark:text-orange-200",
+  "Beginners Clinic": "bg-amber-200/20 border-amber-300 text-amber-800 dark:bg-amber-900/20 dark:border-amber-700 dark:text-amber-200",
+  "Private Coaching": "bg-red-200/20 border-red-300 text-red-800 dark:bg-red-900/20 dark:border-red-700 dark:text-red-200",
+  "Open Play": "bg-yellow-200/20 border-yellow-300 text-yellow-800 dark:bg-yellow-900/20 dark:border-yellow-700 dark:text-yellow-200"
 };
 
 interface CalendarViewProps {
