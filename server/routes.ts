@@ -39,11 +39,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/bookings", async (req, res) => {
     try {
+      console.log("POST /api/bookings - received data:", JSON.stringify(req.body, null, 2));
       const validatedData = insertBookingSchema.parse(req.body);
+      console.log("POST /api/bookings - validated data:", JSON.stringify(validatedData, null, 2));
       const booking = await storage.createBooking(validatedData);
+      console.log("POST /api/bookings - created booking:", JSON.stringify(booking, null, 2));
       res.status(201).json(booking);
     } catch (error) {
-      res.status(400).json({ error: "Invalid booking data" });
+      console.error("POST /api/bookings - error:", error);
+      if (error instanceof Error) {
+        res.status(400).json({ error: `Invalid booking data: ${error.message}` });
+      } else {
+        res.status(400).json({ error: "Invalid booking data" });
+      }
     }
   });
 

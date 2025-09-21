@@ -1,12 +1,24 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Calendar, Plus, Clock, Users, DollarSign, ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
 import { format, addDays, subDays } from "date-fns";
-import type { Booking } from "@shared/schema";
+import { queryClient } from "@/lib/queryClient";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Booking, InsertBooking } from "@shared/schema";
+import { insertBookingSchema, RENTAL_TYPES, COURT_NUMBERS, TIME_SLOTS, PAYMENT_STATUS, PAYMENT_METHODS, PAYMENT_RECEIVED_BY } from "@shared/schema";
 import CalendarView from "@/components/calendar-view";
 import logoUrl from "@assets/TPG_1758442491678.jpg";
 
@@ -25,7 +37,9 @@ const PAYMENT_STATUS_COLORS = {
 
 export default function Home() {
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const dateString = format(selectedDate, "yyyy-MM-dd");
+  const { toast } = useToast();
 
   const { data: selectedDateBookings = [], isLoading } = useQuery<Booking[]>({
     queryKey: ["/api/bookings/by-date", dateString],
@@ -56,6 +70,53 @@ export default function Home() {
     setSelectedDate(new Date());
   };
 
+  // Booking form setup
+  const form = useForm<InsertBooking>({
+    resolver: zodResolver(insertBookingSchema),
+    defaultValues: {
+      date: dateString,
+      rentalType: "Court Rental",
+      courtNumbers: [],
+      fromTime: "08:00",
+      endTime: "09:00",
+      totalHours: 1,
+      renterName: "",
+      numberOfPlayers: 2,
+      totalRentalFee: "0",
+      totalEntranceFee: "0",
+      paymentStatus: "Pending",
+      paymentMethod: "Cash",
+      referenceNo: "",
+      paymentReceivedBy: "Landy",
+      notes: "",
+    },
+  });
+
+  const createBookingMutation = useMutation({
+    mutationFn: (data: InsertBooking) => apiRequest("POST", "/api/bookings", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/bookings/by-date"] });
+      setIsBookingModalOpen(false);
+      form.reset();
+      toast({
+        title: "Booking created",
+        description: "The booking has been successfully created.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to create booking. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const onSubmit = (data: InsertBooking) => {
+    createBookingMutation.mutate(data);
+  };
+
   return (
     <div className="min-h-screen bg-background p-6">
       <div className="max-w-7xl mx-auto space-y-6">
@@ -76,6 +137,7 @@ export default function Home() {
           <Button 
             className="gap-2" 
             data-testid="button-new-booking"
+            onClick={() => setIsBookingModalOpen(true)}
           >
             <Plus className="h-4 w-4" />
             New Booking
@@ -262,6 +324,357 @@ export default function Home() {
             <CalendarView selectedDate={selectedDate} />
           </TabsContent>
         </Tabs>
+
+        {/* Booking Modal */}
+        <Dialog open={isBookingModalOpen} onOpenChange={setIsBookingModalOpen}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" data-testid="dialog-new-booking">
+            <DialogHeader>
+              <DialogTitle>Create New Booking</DialogTitle>
+            </DialogHeader>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="date"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Date</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} data-testid="input-date" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="rentalType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Rental Type</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-rental-type">
+                              <SelectValue placeholder="Select rental type" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {RENTAL_TYPES.map((type) => (
+                              <SelectItem key={type} value={type}>
+                                {type}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="courtNumbers"
+                  render={() => (
+                    <FormItem>
+                      <FormLabel>Courts</FormLabel>
+                      <div className="grid grid-cols-3 gap-2">
+                        {COURT_NUMBERS.map((court) => (
+                          <FormField
+                            key={court}
+                            control={form.control}
+                            name="courtNumbers"
+                            render={({ field }) => {
+                              return (
+                                <FormItem className="flex flex-row items-start space-x-3 space-y-0">
+                                  <FormControl>
+                                    <Checkbox
+                                      checked={field.value?.includes(court)}
+                                      onCheckedChange={(checked) => {
+                                        return checked
+                                          ? field.onChange([...field.value, court])
+                                          : field.onChange(
+                                              field.value?.filter((value) => value !== court)
+                                            );
+                                      }}
+                                      data-testid={`checkbox-court-${court}`}
+                                    />
+                                  </FormControl>
+                                  <FormLabel className="text-sm font-normal">
+                                    {court}
+                                  </FormLabel>
+                                </FormItem>
+                              );
+                            }}
+                          />
+                        ))}
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="grid grid-cols-3 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="fromTime"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>From Time</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-from-time">
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {TIME_SLOTS.map((time) => (
+                              <SelectItem key={time} value={time}>
+                                {time}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="endTime"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>To Time</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-end-time">
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {TIME_SLOTS.map((time) => (
+                              <SelectItem key={time} value={time}>
+                                {time}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="totalHours"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Total Hours</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="number" 
+                            min="1" 
+                            {...field} 
+                            onChange={(e) => field.onChange(parseInt(e.target.value))}
+                            data-testid="input-total-hours"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="renterName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Renter Name</FormLabel>
+                        <FormControl>
+                          <Input {...field} data-testid="input-renter-name" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="numberOfPlayers"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Number of Players</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="number" 
+                            min="1" 
+                            {...field} 
+                            onChange={(e) => field.onChange(parseInt(e.target.value))}
+                            data-testid="input-number-of-players"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="totalRentalFee"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Total Rental Fee</FormLabel>
+                        <FormControl>
+                          <Input {...field} data-testid="input-rental-fee" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="totalEntranceFee"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Total Entrance Fee</FormLabel>
+                        <FormControl>
+                          <Input {...field} data-testid="input-entrance-fee" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="paymentStatus"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Payment Status</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-payment-status">
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {PAYMENT_STATUS.map((status) => (
+                              <SelectItem key={status} value={status}>
+                                {status}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="paymentMethod"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Payment Method</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-payment-method">
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {PAYMENT_METHODS.map((method) => (
+                              <SelectItem key={method} value={method}>
+                                {method}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="referenceNo"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Reference Number</FormLabel>
+                        <FormControl>
+                          <Input {...field} value={field.value || ""} data-testid="input-reference-no" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="paymentReceivedBy"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Payment Received By</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-payment-received-by">
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {PAYMENT_RECEIVED_BY.map((person) => (
+                              <SelectItem key={person} value={person}>
+                                {person}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="notes"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Notes (Optional)</FormLabel>
+                      <FormControl>
+                        <Textarea {...field} value={field.value || ""} data-testid="textarea-notes" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <DialogFooter>
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={() => setIsBookingModalOpen(false)}
+                    data-testid="button-cancel"
+                  >
+                    Cancel
+                  </Button>
+                  <Button 
+                    type="submit" 
+                    disabled={createBookingMutation.isPending}
+                    data-testid="button-create-booking"
+                  >
+                    {createBookingMutation.isPending ? "Creating..." : "Create Booking"}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
