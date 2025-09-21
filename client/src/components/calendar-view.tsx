@@ -23,12 +23,16 @@ export default function CalendarView({ selectedDate }: CalendarViewProps) {
     queryKey: ["/api/bookings/by-date", dateString],
   });
 
-  // Create a map of bookings by time and court, covering all hours in the booking duration
+  // Create booking grid and merged cell information
   const bookingGrid = new Map<string, Booking>();
+  const mergedCells = new Map<string, { booking: Booking; rowSpan: number; isFirstCell: boolean }>();
+  const skippedCells = new Set<string>();
+
   bookings.forEach(booking => {
     // Parse start and end times
     const [startHour] = booking.fromTime.split(':').map(Number);
     const [endHour] = booking.endTime.split(':').map(Number);
+    const duration = endHour - startHour;
     
     // Mark all hours from start to end (exclusive) for each court
     booking.courtNumbers.forEach(court => {
@@ -36,6 +40,18 @@ export default function CalendarView({ selectedDate }: CalendarViewProps) {
         const timeSlot = `${hour.toString().padStart(2, '0')}:00`;
         const key = `${timeSlot}-${court}`;
         bookingGrid.set(key, booking);
+        
+        if (hour === startHour) {
+          // First cell of the booking - mark for merging if multi-hour
+          mergedCells.set(key, {
+            booking,
+            rowSpan: duration,
+            isFirstCell: true
+          });
+        } else {
+          // Subsequent cells - mark as skipped for rendering
+          skippedCells.add(key);
+        }
       }
     });
   });
@@ -72,66 +88,92 @@ export default function CalendarView({ selectedDate }: CalendarViewProps) {
         <div className="overflow-x-auto">
           <div className="min-w-[800px]">
             {/* Header with court numbers */}
-            <div className="grid grid-cols-7 gap-1 mb-2">
-              <div className="h-10 flex items-center justify-center font-medium text-sm bg-muted rounded">
-                Time
-              </div>
-              {courts.map(court => (
-                <div
-                  key={court}
-                  className="h-10 flex items-center justify-center font-medium text-sm bg-muted rounded"
-                  data-testid={`header-court-${court}`}
-                >
-                  {court}
-                </div>
-              ))}
-            </div>
+            <table className="w-full border-separate border-spacing-1 mb-2">
+              <thead>
+                <tr>
+                  <th className="h-10 w-20 text-center font-medium text-sm bg-muted rounded border">
+                    Time
+                  </th>
+                  {courts.map(court => (
+                    <th
+                      key={court}
+                      className="h-10 text-center font-medium text-sm bg-muted rounded border"
+                      data-testid={`header-court-${court}`}
+                    >
+                      {court}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+            </table>
 
-            {/* Calendar grid */}
-            <div className="space-y-1">
-              {timeSlots.map(time => (
-                <div key={time} className="grid grid-cols-7 gap-1">
-                  {/* Time column */}
-                  <div 
-                    className="h-16 flex items-center justify-center text-xs font-medium bg-muted/50 rounded"
-                    data-testid={`time-slot-${time}`}
-                  >
-                    {time}
-                  </div>
-                  
-                  {/* Court columns */}
-                  {courts.map(court => {
-                    const booking = bookingGrid.get(`${time}-${court}`);
+            {/* Calendar table with merged cells */}
+            <table className="w-full border-separate border-spacing-1">
+              <tbody>
+                {timeSlots.map(time => (
+                  <tr key={time}>
+                    {/* Time column */}
+                    <td 
+                      className="h-16 w-20 text-center text-xs font-medium bg-muted/50 rounded border"
+                      data-testid={`time-slot-${time}`}
+                    >
+                      {time}
+                    </td>
                     
-                    return (
-                      <div
-                        key={`${time}-${court}`}
-                        className={`h-16 border rounded-md p-1 text-xs transition-all hover:border-primary/50 ${
-                          booking 
-                            ? RENTAL_TYPE_COLORS[booking.rentalType as keyof typeof RENTAL_TYPE_COLORS]
-                            : "border-border bg-background hover:bg-muted/50"
-                        }`}
-                        data-testid={`cell-${time}-${court}`}
-                      >
-                        {booking && (
-                          <div className="h-full flex flex-col justify-between">
-                            <div className="font-medium text-xs leading-tight">
-                              {booking.rentalType}
-                            </div>
-                            <div className="text-xs leading-tight">
-                              <div className="font-semibold">{booking.renterName}</div>
-                              <div className="text-xs opacity-80">
-                                {booking.numberOfPlayers}p
+                    {/* Court columns */}
+                    {courts.map(court => {
+                      const cellKey = `${time}-${court}`;
+                      
+                      // Skip cells that are part of a merged cell (except the first one)
+                      if (skippedCells.has(cellKey)) {
+                        return null;
+                      }
+                      
+                      const mergedInfo = mergedCells.get(cellKey);
+                      const booking = bookingGrid.get(cellKey);
+                      const rowSpan = mergedInfo ? mergedInfo.rowSpan : 1;
+                      
+                      return (
+                        <td
+                          key={cellKey}
+                          rowSpan={rowSpan}
+                          className={`border rounded-md p-1 text-xs transition-all hover:border-primary/50 ${
+                            booking 
+                              ? RENTAL_TYPE_COLORS[booking.rentalType as keyof typeof RENTAL_TYPE_COLORS]
+                              : "border-border bg-background hover:bg-muted/50"
+                          }`}
+                          style={{
+                            height: `${rowSpan * 4.25}rem`, // 4rem base height + 0.25rem gap
+                            minHeight: `${rowSpan * 4.25}rem`,
+                            verticalAlign: 'top'
+                          }}
+                          data-testid={`cell-${time}-${court}`}
+                        >
+                          {booking && (
+                            <div className="h-full flex flex-col justify-between">
+                              <div className="font-medium text-xs leading-tight">
+                                {booking.rentalType}
+                              </div>
+                              <div className="text-xs leading-tight">
+                                <div className="font-semibold">{booking.renterName}</div>
+                                <div className="text-xs opacity-80">
+                                  {booking.numberOfPlayers}p
+                                </div>
+                                {rowSpan > 1 && (
+                                  <div className="text-xs opacity-60 mt-1">
+                                    {booking.fromTime} - {booking.endTime}
+                                  </div>
+                                )}
                               </div>
                             </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
 
