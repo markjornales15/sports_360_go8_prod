@@ -10,8 +10,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
     return userWithoutPassword;
   };
 
-  // User management routes
-  app.get("/api/users", async (req, res) => {
+  // Authentication routes
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      
+      if (!username || !password) {
+        return res.status(400).json({ error: "Username and password are required" });
+      }
+
+      // Find user by username
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(401).json({ error: "Invalid username or password" });
+      }
+
+      // Check password (plaintext comparison for now)
+      if (user.password !== password) {
+        return res.status(401).json({ error: "Invalid username or password" });
+      }
+
+      // Check if user is active
+      if (user.status !== "active") {
+        return res.status(401).json({ error: "Account is suspended" });
+      }
+
+      // Store user in session
+      (req as any).session.user = sanitizeUser(user);
+      
+      res.json({ 
+        user: sanitizeUser(user), 
+        message: "Login successful" 
+      });
+    } catch (error) {
+      console.error("Login error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.post("/api/auth/logout", async (req, res) => {
+    try {
+      (req as any).session.destroy((err: any) => {
+        if (err) {
+          return res.status(500).json({ error: "Could not log out" });
+        }
+        res.json({ message: "Logout successful" });
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/api/auth/me", async (req, res) => {
+    try {
+      const user = (req as any).session?.user;
+      if (!user) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      res.json({ user });
+    } catch (error) {
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // Middleware to check authentication for protected routes
+  const requireAuth = (req: any, res: any, next: any) => {
+    const user = req.session?.user;
+    if (!user) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    req.user = user;
+    next();
+  };
+
+  // Middleware to check System Admin role
+  const requireSystemAdmin = (req: any, res: any, next: any) => {
+    const user = req.user || req.session?.user;
+    if (!user || user.role !== "System Admin") {
+      return res.status(403).json({ error: "System Admin access required" });
+    }
+    next();
+  };
+
+  // User management routes (protected, System Admin only)
+  app.get("/api/users", requireAuth, requireSystemAdmin, async (req, res) => {
     try {
       const users = await storage.getAllUsers();
       const sanitizedUsers = users.map(sanitizeUser);
@@ -21,7 +103,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/users/:id", async (req, res) => {
+  app.get("/api/users/:id", requireAuth, requireSystemAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       const user = await storage.getUser(id);
@@ -34,7 +116,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/users", async (req, res) => {
+  app.post("/api/users", requireAuth, requireSystemAdmin, async (req, res) => {
     try {
       const validatedData = insertUserSchema.parse(req.body);
       
@@ -56,7 +138,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/users/:id", async (req, res) => {
+  app.put("/api/users/:id", requireAuth, requireSystemAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       const validatedData = updateUserSchema.parse(req.body);
@@ -79,7 +161,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/users/:id/reset-password", async (req, res) => {
+  app.put("/api/users/:id/reset-password", requireAuth, requireSystemAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       const validatedData = resetPasswordSchema.parse(req.body);
@@ -94,7 +176,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/users/:id/suspend", async (req, res) => {
+  app.put("/api/users/:id/suspend", requireAuth, requireSystemAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       
@@ -108,7 +190,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/users/:id", async (req, res) => {
+  app.delete("/api/users/:id", requireAuth, requireSystemAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       const deleted = await storage.deleteUser(id);
