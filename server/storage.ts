@@ -18,7 +18,7 @@ export interface IStorage {
   createBooking(booking: InsertBooking): Promise<Booking>;
   updateBooking(id: string, booking: Partial<InsertBooking>): Promise<Booking | undefined>;
   deleteBooking(id: string): Promise<boolean>;
-  checkBookingConflicts(date: string, fromTime: string, endTime: string, courtNumbers: string[], excludeId?: string): Promise<Booking[]>;
+  checkBookingConflicts(date: string, fromTime: string, endTime: string, courtNumbers: string[], opts?: { excludeId?: string; excludeStatuses?: string[]; ignoreRenterName?: string }): Promise<Booking[]>;
 }
 
 // MemStorage class removed - using DatabaseStorage with PostgreSQL
@@ -81,17 +81,37 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
-  async checkBookingConflicts(date: string, fromTime: string, endTime: string, courtNumbers: string[], excludeId?: string): Promise<Booking[]> {
+  async checkBookingConflicts(date: string, fromTime: string, endTime: string, courtNumbers: string[], opts?: { excludeId?: string; excludeStatuses?: string[]; ignoreRenterName?: string }): Promise<Booking[]> {
+    const options = {
+      excludeId: opts?.excludeId,
+      excludeStatuses: opts?.excludeStatuses || ["cancelled"],
+      ignoreRenterName: opts?.ignoreRenterName
+    };
+    
     // Get all bookings for the same date
-    const existingBookings = await this.getBookingsByDate(date);
+    let existingBookings = await this.getBookingsByDate(date);
     
     // Filter out the booking being updated (if excludeId is provided)
-    const relevantBookings = excludeId 
-      ? existingBookings.filter(booking => booking.id !== excludeId)
-      : existingBookings;
+    if (options.excludeId) {
+      existingBookings = existingBookings.filter(booking => booking.id !== options.excludeId);
+    }
+    
+    // Filter out bookings with excluded statuses (like cancelled)
+    if (options.excludeStatuses && options.excludeStatuses.length > 0) {
+      existingBookings = existingBookings.filter(booking => !options.excludeStatuses!.includes(booking.status));
+    }
+    
+    // Filter out bookings with the same renter name (case-insensitive)
+    if (options.ignoreRenterName) {
+      const normalizedIgnoreRenter = options.ignoreRenterName.trim().toLowerCase();
+      existingBookings = existingBookings.filter(booking => {
+        const normalizedBookingRenter = booking.renterName.trim().toLowerCase();
+        return normalizedBookingRenter !== normalizedIgnoreRenter;
+      });
+    }
     
     // Check for conflicts
-    const conflicts = relevantBookings.filter(booking => {
+    const conflicts = existingBookings.filter(booking => {
       // Check if courts overlap
       const courtsOverlap = booking.courtNumbers.some(court => courtNumbers.includes(court));
       if (!courtsOverlap) return false;

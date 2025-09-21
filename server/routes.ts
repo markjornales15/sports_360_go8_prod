@@ -48,7 +48,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         validatedData.date,
         validatedData.fromTime,
         validatedData.endTime,
-        validatedData.courtNumbers
+        validatedData.courtNumbers,
+        { excludeStatuses: ["cancelled"] }
       );
       
       if (conflicts.length > 0) {
@@ -91,7 +92,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           validatedData.fromTime || currentBooking.fromTime,
           validatedData.endTime || currentBooking.endTime,
           validatedData.courtNumbers || currentBooking.courtNumbers,
-          id // Exclude current booking from conflict check
+          {
+            excludeId: id,
+            excludeStatuses: ["cancelled"]
+          }
         );
         
         if (conflicts.length > 0) {

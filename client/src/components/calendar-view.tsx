@@ -26,6 +26,11 @@ export default function CalendarView({ selectedDate, onEditBooking }: CalendarVi
     queryKey: ["/api/bookings/by-date", dateString],
   });
 
+  // Helper function to format time for display (converts 23:59 to 00:00)
+  const formatTimeForDisplay = (time: string): string => {
+    return time === "23:59" ? "00:00" : time;
+  };
+
   // Filter out cancelled bookings from calendar view
   const bookings = allBookings.filter(booking => booking.status !== "cancelled");
 
@@ -166,7 +171,7 @@ export default function CalendarView({ selectedDate, onEditBooking }: CalendarVi
                       className="h-16 w-20 text-center text-xs font-medium bg-muted/50 rounded border"
                       data-testid={`time-slot-${time}`}
                     >
-                      {time}
+                      {formatTimeForDisplay(time)}
                     </td>
                     
                     {/* Court columns */}
@@ -210,7 +215,7 @@ export default function CalendarView({ selectedDate, onEditBooking }: CalendarVi
                                 </div>
                                 {(rowSpan > 1 || colSpan > 1) && (
                                   <div className="text-xs opacity-60 mt-1">
-                                    {booking.fromTime} - {booking.endTime}
+                                    {formatTimeForDisplay(booking.fromTime)} - {formatTimeForDisplay(booking.endTime)}
                                   </div>
                                 )}
                               </div>
