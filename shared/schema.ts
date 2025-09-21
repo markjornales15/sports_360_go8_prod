@@ -36,6 +36,9 @@ export const bookings = pgTable("bookings", {
   notes: text("notes"),
   status: text("status").notNull().default("active"),
   createdAt: timestamp("created_at").defaultNow(),
+  createdBy: text("created_by"),
+  lastUpdatedBy: text("last_updated_by"),
+  updatedDate: timestamp("updated_date"),
 });
 
 // Base insert schema for users
@@ -64,6 +67,9 @@ export const resetPasswordSchema = z.object({
 const baseInsertBookingSchema = createInsertSchema(bookings).omit({
   id: true,
   createdAt: true,
+  createdBy: true,
+  lastUpdatedBy: true,
+  updatedDate: true,
 }).extend({
   // Custom validation for time fields
   fromTime: z.string().min(1, "From time is required"),

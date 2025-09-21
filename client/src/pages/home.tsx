@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -26,7 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Calendar, Plus, Clock, Users, DollarSign, ChevronLeft, ChevronRight, CalendarDays, Edit, X, Trash2, ArrowUpDown, Settings, LogOut } from "lucide-react";
+import { Calendar, Plus, Clock, Users, DollarSign, ChevronLeft, ChevronRight, CalendarDays, Edit, X, Trash2, ArrowUpDown, Settings, LogOut, Search, Filter } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { format, addDays, subDays } from "date-fns";
 import { queryClient } from "@/lib/queryClient";
@@ -55,7 +56,7 @@ const BOOKING_STATUS_COLORS = {
   "cancelled": "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
 };
 
-type SortField = "time" | "renter" | "court" | "type" | "payment";
+type SortField = "time" | "renter" | "court" | "type" | "payment" | "amount" | "created";
 type SortDirection = "asc" | "desc";
 
 export default function Home() {
@@ -67,12 +68,40 @@ export default function Home() {
   const [sortField, setSortField] = useState<SortField>("time");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  const [filterByRenter, setFilterByRenter] = useState("");
   const dateString = format(selectedDate, "yyyy-MM-dd");
   const { toast } = useToast();
 
-  const { data: selectedDateBookings = [], isLoading } = useQuery<Booking[]>({
+  const { data: rawSelectedDateBookings = [], isLoading } = useQuery<Booking[]>({
     queryKey: ["/api/bookings/by-date", dateString],
   });
+
+  // Filter and sort bookings
+  const selectedDateBookings = rawSelectedDateBookings
+    .filter(booking => 
+      filterByRenter === "" || 
+      booking.renterName.toLowerCase().includes(filterByRenter.toLowerCase())
+    )
+    .sort((a, b) => {
+      let comparison = 0;
+      switch (sortField) {
+        case "time":
+          comparison = a.fromTime.localeCompare(b.fromTime);
+          break;
+        case "renter":
+          comparison = a.renterName.localeCompare(b.renterName);
+          break;
+        case "amount":
+          comparison = parseFloat(a.totalAmountToPay) - parseFloat(b.totalAmountToPay);
+          break;
+        case "created":
+          comparison = new Date(a.createdAt || "").getTime() - new Date(b.createdAt || "").getTime();
+          break;
+        default:
+          comparison = 0;
+      }
+      return sortDirection === "asc" ? comparison : -comparison;
+    });
 
   const { data: allBookings = [] } = useQuery<Booking[]>({
     queryKey: ["/api/bookings"],
@@ -84,7 +113,7 @@ export default function Home() {
   
   const totalBookings = activeBookings.length;
   const selectedDateRevenue = activeSelectedDateBookings.reduce((sum: number, booking: Booking) => 
-    sum + parseFloat(booking.totalRentalFee) + parseFloat(booking.totalEntranceFee), 0
+    sum + parseFloat(booking.totalAmountToPay), 0
   );
   const pendingPayments = activeBookings.filter((booking: Booking) => 
     booking.paymentStatus === "Pending" || booking.paymentStatus === "Partial"
@@ -100,32 +129,6 @@ export default function Home() {
     }
   };
 
-  // Sort bookings
-  const sortedSelectedDateBookings = [...selectedDateBookings].sort((a, b) => {
-    let comparison = 0;
-    
-    switch (sortField) {
-      case "time":
-        const aTime = a.fromTime;
-        const bTime = b.fromTime;
-        comparison = aTime.localeCompare(bTime);
-        break;
-      case "renter":
-        comparison = a.renterName.localeCompare(b.renterName);
-        break;
-      case "court":
-        comparison = a.courtNumbers.join(",").localeCompare(b.courtNumbers.join(","));
-        break;
-      case "type":
-        comparison = a.rentalType.localeCompare(b.rentalType);
-        break;
-      case "payment":
-        comparison = a.paymentStatus.localeCompare(b.paymentStatus);
-        break;
-    }
-    
-    return sortDirection === "asc" ? comparison : -comparison;
-  });
 
   const goToPreviousDay = () => {
     setSelectedDate(prev => subDays(prev, 1));
@@ -603,7 +606,7 @@ export default function Home() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold" data-testid="text-selected-date-revenue">PHP {selectedDateRevenue.toFixed(2)}</div>
-              <p className="text-xs text-muted-foreground">Rental + entrance fees</p>
+              <p className="text-xs text-muted-foreground">Total amount paid</p>
             </CardContent>
           </Card>
 
@@ -634,120 +637,206 @@ export default function Home() {
             {/* Bookings List */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Calendar className="h-5 w-5" />
-                  Selected Date Bookings
-                </CardTitle>
-                <CardDescription>
-                  {format(selectedDate, "EEEE, MMMM dd, yyyy")}
-                </CardDescription>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Calendar className="h-5 w-5" />
+                      Selected Date Bookings
+                    </CardTitle>
+                    <CardDescription>
+                      {format(selectedDate, "EEEE, MMMM dd, yyyy")}
+                    </CardDescription>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="relative">
+                      <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        placeholder="Filter by renter name..."
+                        value={filterByRenter}
+                        onChange={(e) => setFilterByRenter(e.target.value)}
+                        className="pl-8 w-64"
+                        data-testid="input-filter-renter"
+                      />
+                    </div>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
                 {isLoading ? (
                   <div className="text-center py-8 text-muted-foreground">Loading bookings...</div>
                 ) : selectedDateBookings.length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground">
-                    No bookings scheduled for this date
+                    {filterByRenter ? "No bookings found matching your search" : "No bookings scheduled for this date"}
                   </div>
                 ) : (
-                  <div className="space-y-4">
-                    {selectedDateBookings.map((booking: Booking) => (
-                      <div 
-                        key={booking.id} 
-                        className={`flex items-center justify-between p-4 border rounded-lg hover-elevate ${
-                          booking.status === "cancelled" ? "opacity-60 bg-muted/20" : ""
-                        }`}
-                        data-testid={`card-booking-${booking.id}`}
-                      >
-                        <div className="flex items-center gap-4">
-                          <div className="text-sm font-medium">
-                            {booking.fromTime} - {booking.endTime}
-                          </div>
-                          <Badge 
-                            className={RENTAL_TYPE_COLORS[booking.rentalType as keyof typeof RENTAL_TYPE_COLORS]}
-                            data-testid={`badge-rental-type-${booking.id}`}
-                          >
-                            {booking.rentalType}
-                          </Badge>
-                          <div className="text-sm text-muted-foreground">
-                            Courts: {booking.courtNumbers.join(", ")}
-                          </div>
-                        </div>
-                        
-                        <div className="flex items-center gap-4">
-                          <div className="text-right">
-                            <div className="font-medium" data-testid={`text-renter-${booking.id}`}>
-                              {booking.renterName}
-                            </div>
-                            <div className="text-sm text-muted-foreground">
-                              {booking.numberOfPlayers} players
-                            </div>
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <Badge 
-                              className={PAYMENT_STATUS_COLORS[booking.paymentStatus as keyof typeof PAYMENT_STATUS_COLORS]}
-                              data-testid={`badge-payment-status-${booking.id}`}
+                  <div className="rounded-md border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-[100px]">
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              onClick={() => handleSort("time")}
+                              className="h-auto p-0 hover:bg-transparent"
+                              data-testid="sort-time"
                             >
-                              {booking.paymentStatus}
-                            </Badge>
-                            {booking.status === "cancelled" && (
-                              <Badge 
-                                className={BOOKING_STATUS_COLORS.cancelled}
-                                data-testid={`badge-booking-status-${booking.id}`}
-                              >
-                                Cancelled
-                              </Badge>
-                            )}
-                          </div>
-                          <div className="text-right">
-                            <div className="font-medium">PHP {parseFloat(booking.totalRentalFee).toFixed(2)}</div>
-                            <div className="text-xs text-muted-foreground">
-                              +PHP {parseFloat(booking.totalEntranceFee).toFixed(2)} entrance
-                            </div>
-                          </div>
-                          <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openEditModal(booking)}
-                              data-testid={`button-edit-${booking.id}`}
-                            >
-                              <Edit className="h-4 w-4" />
+                              Time
+                              <ArrowUpDown className="ml-2 h-4 w-4" />
                             </Button>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
+                          </TableHead>
+                          <TableHead>Type</TableHead>
+                          <TableHead>Courts</TableHead>
+                          <TableHead>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              onClick={() => handleSort("renter")}
+                              className="h-auto p-0 hover:bg-transparent"
+                              data-testid="sort-renter"
+                            >
+                              Renter
+                              <ArrowUpDown className="ml-2 h-4 w-4" />
+                            </Button>
+                          </TableHead>
+                          <TableHead>Players</TableHead>
+                          <TableHead>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              onClick={() => handleSort("amount")}
+                              className="h-auto p-0 hover:bg-transparent"
+                              data-testid="sort-amount"
+                            >
+                              Total Amount Paid
+                              <ArrowUpDown className="ml-2 h-4 w-4" />
+                            </Button>
+                          </TableHead>
+                          <TableHead>Payment Status</TableHead>
+                          <TableHead>Created By</TableHead>
+                          <TableHead>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              onClick={() => handleSort("created")}
+                              className="h-auto p-0 hover:bg-transparent"
+                              data-testid="sort-created"
+                            >
+                              Created Date
+                              <ArrowUpDown className="ml-2 h-4 w-4" />
+                            </Button>
+                          </TableHead>
+                          <TableHead>Last Updated By</TableHead>
+                          <TableHead>Last Updated Date</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {selectedDateBookings.map((booking: Booking) => (
+                          <TableRow 
+                            key={booking.id}
+                            className={booking.status === "cancelled" ? "opacity-60" : ""}
+                            data-testid={`row-booking-${booking.id}`}
+                          >
+                            <TableCell className="font-medium">
+                              {booking.fromTime} - {booking.endTime}
+                            </TableCell>
+                            <TableCell>
+                              <Badge 
+                                className={RENTAL_TYPE_COLORS[booking.rentalType as keyof typeof RENTAL_TYPE_COLORS]}
+                                data-testid={`badge-rental-type-${booking.id}`}
+                              >
+                                {booking.rentalType}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-sm">
+                              {booking.courtNumbers.join(", ")}
+                            </TableCell>
+                            <TableCell className="font-medium" data-testid={`text-renter-${booking.id}`}>
+                              {booking.renterName}
+                            </TableCell>
+                            <TableCell>
+                              {booking.numberOfPlayers}
+                            </TableCell>
+                            <TableCell className="font-medium">
+                              PHP {parseFloat(booking.totalAmountToPay).toFixed(2)}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col gap-1">
+                                <Badge 
+                                  className={PAYMENT_STATUS_COLORS[booking.paymentStatus as keyof typeof PAYMENT_STATUS_COLORS]}
+                                  data-testid={`badge-payment-status-${booking.id}`}
+                                >
+                                  {booking.paymentStatus}
+                                </Badge>
+                                {booking.status === "cancelled" && (
+                                  <Badge 
+                                    className={BOOKING_STATUS_COLORS.cancelled}
+                                    data-testid={`badge-booking-status-${booking.id}`}
+                                  >
+                                    Cancelled
+                                  </Badge>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-sm">
+                              {booking.createdBy || "N/A"}
+                            </TableCell>
+                            <TableCell className="text-sm">
+                              {booking.createdAt ? format(new Date(booking.createdAt), "MMM dd, yyyy HH:mm") : "N/A"}
+                            </TableCell>
+                            <TableCell className="text-sm">
+                              {booking.lastUpdatedBy || "N/A"}
+                            </TableCell>
+                            <TableCell className="text-sm">
+                              {booking.updatedDate ? format(new Date(booking.updatedDate), "MMM dd, yyyy HH:mm") : "N/A"}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex justify-end gap-2">
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  data-testid={`button-cancel-${booking.id}`}
+                                  onClick={() => openEditModal(booking)}
+                                  data-testid={`button-edit-${booking.id}`}
                                 >
-                                  <X className="h-4 w-4" />
+                                  <Edit className="h-4 w-4" />
                                 </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent data-testid="dialog-cancel-confirmation">
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>Cancel Booking</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    Are you sure you want to cancel this booking for {booking.renterName}? 
-                                    This action will remove it from the calendar but keep it in the dashboard for record-keeping.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel data-testid="button-cancel-dialog-cancel">Cancel</AlertDialogCancel>
-                                  <AlertDialogAction 
-                                    onClick={() => cancelBooking(booking.id)}
-                                    data-testid="button-cancel-dialog-confirm"
-                                    className="bg-red-600 hover:bg-red-700"
-                                  >
-                                    Yes, Cancel Booking
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      data-testid={`button-cancel-${booking.id}`}
+                                    >
+                                      <X className="h-4 w-4" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent data-testid="dialog-cancel-confirmation">
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>Cancel Booking</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                        Are you sure you want to cancel this booking for {booking.renterName}? 
+                                        This action will remove it from the calendar but keep it in the dashboard for record-keeping.
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel data-testid="button-cancel-dialog-cancel">Cancel</AlertDialogCancel>
+                                      <AlertDialogAction 
+                                        onClick={() => cancelBooking(booking.id)}
+                                        data-testid="button-cancel-dialog-confirm"
+                                        className="bg-red-600 hover:bg-red-700"
+                                      >
+                                        Yes, Cancel Booking
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
                   </div>
                 )}
               </CardContent>

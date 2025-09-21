@@ -204,7 +204,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Booking routes
-  app.get("/api/bookings", async (req, res) => {
+  app.get("/api/bookings", requireAuth, async (req, res) => {
     try {
       const bookings = await storage.getBookings();
       res.json(bookings);
@@ -213,7 +213,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/bookings/by-date/:date", async (req, res) => {
+  app.get("/api/bookings/by-date/:date", requireAuth, async (req, res) => {
     try {
       const { date } = req.params;
       const bookings = await storage.getBookingsByDate(date);
@@ -223,7 +223,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/bookings/:id", async (req, res) => {
+  app.get("/api/bookings/:id", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
       const booking = await storage.getBooking(id);
@@ -236,7 +236,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/bookings", async (req, res) => {
+  app.post("/api/bookings", requireAuth, async (req, res) => {
     try {
       console.log("POST /api/bookings - received data:", JSON.stringify(req.body, null, 2));
       const validatedData = insertBookingSchema.parse(req.body);
@@ -260,7 +260,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      const booking = await storage.createBooking(validatedData);
+      // Add audit trail information
+      const bookingDataWithAudit = {
+        ...validatedData,
+        createdBy: (req as any).user.username,
+      };
+      
+      const booking = await storage.createBooking(bookingDataWithAudit);
       console.log("POST /api/bookings - created booking:", JSON.stringify(booking, null, 2));
       res.status(201).json(booking);
     } catch (error) {
@@ -273,7 +279,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/bookings/:id", async (req, res) => {
+  app.put("/api/bookings/:id", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
       const validatedData = updateBookingSchema.parse(req.body);
@@ -307,7 +313,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      const booking = await storage.updateBooking(id, validatedData);
+      // Add audit trail information for updates
+      const updateDataWithAudit = {
+        ...validatedData,
+        lastUpdatedBy: (req as any).user.username,
+        updatedDate: new Date(),
+      };
+      
+      const booking = await storage.updateBooking(id, updateDataWithAudit);
       if (!booking) {
         return res.status(404).json({ error: "Booking not found" });
       }
@@ -317,7 +330,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/bookings/:id", async (req, res) => {
+  app.delete("/api/bookings/:id", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
       const deleted = await storage.deleteBooking(id);
