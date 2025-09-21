@@ -41,13 +41,26 @@ function AuthenticatedRoutes() {
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
 
+  console.log("Router state:", { isAuthenticated, isLoading });
+
   // Show loading screen only briefly during initial auth check
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center bg-yellow-100">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading...</p>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-yellow-500 mx-auto mb-4"></div>
+          <p className="text-yellow-700 text-xl">Loading authentication...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-green-100 flex items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-3xl font-bold text-green-800 mb-4">LOGIN PAGE TEST</h1>
+          <p className="text-green-600">This should be the login form</p>
         </div>
       </div>
     );
@@ -55,21 +68,9 @@ function Router() {
 
   return (
     <Switch>
-      <Route path="/login">
-        {isAuthenticated ? <Redirect to="/" /> : <Login />}
-      </Route>
-      {/* All other routes require authentication */}
-      <Route path="/:rest*">
-        {isAuthenticated ? (
-          <Switch>
-            <Route path="/" component={Home} />
-            <Route path="/users" component={UserManagement} />
-            <Route component={NotFound} />
-          </Switch>
-        ) : (
-          <Redirect to="/login" />
-        )}
-      </Route>
+      <Route path="/" component={Home} />
+      <Route path="/users" component={UserManagement} />
+      <Route component={NotFound} />
     </Switch>
   );
 }
