@@ -134,6 +134,16 @@ export const insertBookingSchema = baseInsertBookingSchema.refine((data) => {
 // Partial schema for updates
 export const updateBookingSchema = baseInsertBookingSchema.partial();
 
+// Internal schemas for server-side booking operations with audit fields
+export const insertBookingWithAuditSchema = baseInsertBookingSchema.extend({
+  createdBy: z.string().min(1, "Created by user ID is required"),
+  updatedBy: z.string().min(1, "Updated by user ID is required"),
+});
+
+export const updateBookingWithAuditSchema = baseInsertBookingSchema.partial().extend({
+  updatedBy: z.string().min(1, "Updated by user ID is required"),
+});
+
 // Helper function for time conversion
 function timeToMinutes(time: string): number {
   const [hours, minutes] = time.split(':').map(Number);
@@ -147,6 +157,8 @@ export type User = typeof users.$inferSelect;
 
 // Booking types
 export type InsertBooking = z.infer<typeof insertBookingSchema>;
+export type InsertBookingWithAudit = z.infer<typeof insertBookingWithAuditSchema>;
+export type UpdateBookingWithAudit = z.infer<typeof updateBookingWithAuditSchema>;
 export type Booking = typeof bookings.$inferSelect;
 
 // User roles

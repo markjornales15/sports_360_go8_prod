@@ -1,4 +1,4 @@
-import { type User, type UpsertUser, type AdminCreateUser, type Booking, type InsertBooking, users, bookings } from "@shared/schema";
+import { type User, type UpsertUser, type AdminCreateUser, type Booking, type InsertBooking, type InsertBookingWithAudit, type UpdateBookingWithAudit, users, bookings } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -22,8 +22,8 @@ export interface IStorage {
   getBookings(): Promise<Booking[]>;
   getBookingsByDate(date: string): Promise<Booking[]>;
   getBooking(id: string): Promise<Booking | undefined>;
-  createBooking(booking: InsertBooking): Promise<Booking>;
-  updateBooking(id: string, booking: Partial<InsertBooking>): Promise<Booking | undefined>;
+  createBooking(booking: InsertBookingWithAudit): Promise<Booking>;
+  updateBooking(id: string, booking: UpdateBookingWithAudit): Promise<Booking | undefined>;
   deleteBooking(id: string): Promise<boolean>;
   checkBookingConflicts(date: string, fromTime: string, endTime: string, courtNumbers: string[], opts?: { excludeId?: string; excludeStatuses?: string[]; ignoreRenterName?: string }): Promise<Booking[]>;
 }
@@ -128,7 +128,7 @@ export class DatabaseStorage implements IStorage {
     return booking || undefined;
   }
 
-  async createBooking(insertBooking: InsertBooking): Promise<Booking> {
+  async createBooking(insertBooking: InsertBookingWithAudit): Promise<Booking> {
     const [booking] = await db
       .insert(bookings)
       .values(insertBooking)
@@ -136,10 +136,13 @@ export class DatabaseStorage implements IStorage {
     return booking;
   }
 
-  async updateBooking(id: string, updateData: Partial<InsertBooking>): Promise<Booking | undefined> {
+  async updateBooking(id: string, updateData: UpdateBookingWithAudit): Promise<Booking | undefined> {
     const [updatedBooking] = await db
       .update(bookings)
-      .set(updateData)
+      .set({
+        ...updateData,
+        updatedAt: new Date(),
+      })
       .where(eq(bookings.id, id))
       .returning();
     return updatedBooking || undefined;

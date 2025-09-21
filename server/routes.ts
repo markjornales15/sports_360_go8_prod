@@ -144,7 +144,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/bookings", async (req, res) => {
+  app.post("/api/bookings", isAuthenticated, async (req, res) => {
     try {
       console.log("POST /api/bookings - received data:", JSON.stringify(req.body, null, 2));
       const validatedData = insertBookingSchema.parse(req.body);
@@ -168,7 +168,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      const booking = await storage.createBooking(validatedData);
+      // Add audit trail - set createdBy to current user
+      const user = req.user as any;
+      const bookingDataWithAudit = {
+        ...validatedData,
+        createdBy: user.claims?.sub || user.id,
+        updatedBy: user.claims?.sub || user.id,
+      };
+      
+      const booking = await storage.createBooking(bookingDataWithAudit);
       console.log("POST /api/bookings - created booking:", JSON.stringify(booking, null, 2));
       res.status(201).json(booking);
     } catch (error) {
@@ -181,7 +189,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/bookings/:id", async (req, res) => {
+  app.put("/api/bookings/:id", isAuthenticated, async (req, res) => {
     try {
       const { id } = req.params;
       const validatedData = updateBookingSchema.parse(req.body);
@@ -215,7 +223,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      const booking = await storage.updateBooking(id, validatedData);
+      // Add audit trail - set updatedBy to current user
+      const user = req.user as any;
+      const bookingDataWithAudit = {
+        ...validatedData,
+        updatedBy: user.claims?.sub || user.id,
+      };
+      
+      const booking = await storage.updateBooking(id, bookingDataWithAudit);
       if (!booking) {
         return res.status(404).json({ error: "Booking not found" });
       }
@@ -225,14 +240,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/bookings/:id", async (req, res) => {
+  app.delete("/api/bookings/:id", isAuthenticated, async (req, res) => {
     try {
       const { id } = req.params;
-      const deleted = await storage.deleteBooking(id);
-      if (!deleted) {
+      
+      // Soft delete: set status to cancelled and track who cancelled it
+      const user = req.user as any;
+      const bookingDataWithAudit = {
+        status: "cancelled",
+        updatedBy: user.claims?.sub || user.id,
+      };
+      
+      const booking = await storage.updateBooking(id, bookingDataWithAudit);
+      if (!booking) {
         return res.status(404).json({ error: "Booking not found" });
       }
-      res.status(204).send();
+      
+      res.json(booking);
     } catch (error) {
       res.status(500).json({ error: "Failed to delete booking" });
     }
