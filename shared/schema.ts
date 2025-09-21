@@ -5,8 +5,12 @@ import { z } from "zod";
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  role: text("role").notNull(),
+  status: text("status").notNull().default("active"),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const bookings = pgTable("bookings", {
@@ -34,9 +38,26 @@ export const bookings = pgTable("bookings", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+// Base insert schema for users
+const baseInsertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  name: z.string().min(1, "Name is required"),
+  username: z.string().min(1, "Username is required"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+  role: z.string().min(1, "Role is required"),
+  status: z.string().min(1, "Status is required"),
+});
+
+export const insertUserSchema = baseInsertUserSchema;
+
+// Partial schema for user updates (without password)
+export const updateUserSchema = baseInsertUserSchema.omit({ password: true }).partial();
+
+// Password reset schema
+export const resetPasswordSchema = z.object({
+  password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
 // Base insert schema for bookings
@@ -91,6 +112,8 @@ function timeToMinutes(time: string): number {
 }
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
+export type UpdateUser = z.infer<typeof updateUserSchema>;
+export type ResetPassword = z.infer<typeof resetPasswordSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertBooking = z.infer<typeof insertBookingSchema>;
 export type Booking = typeof bookings.$inferSelect;
@@ -117,6 +140,12 @@ export const PAYMENT_RECEIVED_BY = ["Landy", "Aaron", "Camille", "Others"] as co
 
 // Booking status options
 export const BOOKING_STATUS = ["active", "cancelled"] as const;
+
+// User role options
+export const USER_ROLES = ["System Admin", "Owners"] as const;
+
+// User status options
+export const USER_STATUS = ["active", "suspended"] as const;
 
 // Time slots for "From Time" (7AM to 11PM)
 export const FROM_TIME_SLOTS = [
