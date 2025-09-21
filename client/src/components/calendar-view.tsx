@@ -134,8 +134,8 @@ export default function CalendarView({ selectedDate }: CalendarViewProps) {
       <CardContent>
         <div className="overflow-x-auto">
           <div className="min-w-[800px]">
-            {/* Header with court numbers */}
-            <table className="w-full border-separate border-spacing-1 mb-2">
+            {/* Single unified table with header and body */}
+            <table className="w-full border-separate border-spacing-1">
               <thead>
                 <tr>
                   <th className="h-10 w-20 text-center font-medium text-sm bg-muted rounded border">
@@ -152,10 +152,6 @@ export default function CalendarView({ selectedDate }: CalendarViewProps) {
                   ))}
                 </tr>
               </thead>
-            </table>
-
-            {/* Calendar table with merged cells */}
-            <table className="w-full border-separate border-spacing-1">
               <tbody>
                 {timeSlots.map(time => (
                   <tr key={time}>
@@ -192,8 +188,6 @@ export default function CalendarView({ selectedDate }: CalendarViewProps) {
                               : "border-border bg-background hover:bg-muted/50"
                           }`}
                           style={{
-                            height: `${rowSpan * 4.25}rem`, // 4rem base height + 0.25rem gap
-                            minHeight: `${rowSpan * 4.25}rem`,
                             verticalAlign: 'top'
                           }}
                           data-testid={`cell-${time}-${court}`}
