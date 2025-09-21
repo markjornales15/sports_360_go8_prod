@@ -26,7 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Calendar, Plus, Clock, Users, DollarSign, ChevronLeft, ChevronRight, CalendarDays, Edit, X, Trash2, ArrowUpDown, Settings } from "lucide-react";
+import { Calendar, Plus, Clock, Users, DollarSign, ChevronLeft, ChevronRight, CalendarDays, Edit, X, Trash2, ArrowUpDown, Settings, LogOut } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { format, addDays, subDays } from "date-fns";
 import { queryClient } from "@/lib/queryClient";
@@ -59,7 +59,7 @@ type SortField = "time" | "renter" | "court" | "type" | "payment";
 type SortDirection = "asc" | "desc";
 
 export default function Home() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
@@ -489,6 +489,15 @@ export default function Home() {
             >
               <Plus className="h-4 w-4" />
               New Booking
+            </Button>
+            <Button 
+              variant="outline" 
+              className="gap-2" 
+              data-testid="button-logout"
+              onClick={logout}
+            >
+              <LogOut className="h-4 w-4" />
+              Logout
             </Button>
           </div>
         </div>
