@@ -8,6 +8,7 @@ import { Calendar, Plus, Clock, Users, DollarSign, ChevronLeft, ChevronRight, Ca
 import { format, addDays, subDays } from "date-fns";
 import type { Booking } from "@shared/schema";
 import CalendarView from "@/components/calendar-view";
+import logoUrl from "@assets/TPG_1758442491678.jpg";
 
 const RENTAL_TYPE_COLORS = {
   "Court Rental": "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
@@ -60,9 +61,17 @@ export default function Home() {
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">Court Rental Dashboard</h1>
-            <p className="text-muted-foreground">Manage your court bookings and track revenue</p>
+          <div className="flex items-center gap-6">
+            <img 
+              src={logoUrl} 
+              alt="The Pickle Ground Logo" 
+              className="h-20 w-auto"
+              data-testid="img-logo"
+            />
+            <div>
+              <h1 className="text-3xl font-bold text-foreground">Court Rental Dashboard</h1>
+              <p className="text-muted-foreground">Manage your court bookings and track revenue</p>
+            </div>
           </div>
           <Button 
             className="gap-2" 
