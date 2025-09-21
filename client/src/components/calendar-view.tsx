@@ -23,9 +23,13 @@ export default function CalendarView({ selectedDate }: CalendarViewProps) {
     queryKey: ["/api/bookings/by-date", dateString],
   });
 
+  // Use time slots and courts from shared schema to ensure consistency
+  const timeSlots = TIME_SLOTS;
+  const courts = COURT_NUMBERS;
+
   // Create booking grid and merged cell information
   const bookingGrid = new Map<string, Booking>();
-  const mergedCells = new Map<string, { booking: Booking; rowSpan: number; isFirstCell: boolean }>();
+  const mergedCells = new Map<string, { booking: Booking; rowSpan: number; colSpan: number; isTopLeft: boolean }>();
   const skippedCells = new Set<string>();
 
   bookings.forEach(booking => {
@@ -34,32 +38,75 @@ export default function CalendarView({ selectedDate }: CalendarViewProps) {
     const [endHour] = booking.endTime.split(':').map(Number);
     const duration = endHour - startHour;
     
-    // Mark all hours from start to end (exclusive) for each court
+    // Get court indices for proper adjacency checking
+    const courtIndices = booking.courtNumbers.map(court => courts.indexOf(court as any)).sort((a, b) => a - b);
+    const minCourtIndex = courtIndices[0];
+    const maxCourtIndex = courtIndices[courtIndices.length - 1];
+    
+    // Check if courts are adjacent (contiguous sequence)
+    const isContiguousCourts = courtIndices.length === (maxCourtIndex - minCourtIndex + 1) &&
+      courtIndices.every((index, i) => index === minCourtIndex + i);
+    
+    // Fill booking grid for all time slots and courts
     booking.courtNumbers.forEach(court => {
       for (let hour = startHour; hour < endHour; hour++) {
         const timeSlot = `${hour.toString().padStart(2, '0')}:00`;
         const key = `${timeSlot}-${court}`;
         bookingGrid.set(key, booking);
-        
-        if (hour === startHour) {
-          // First cell of the booking - mark for merging if multi-hour
-          mergedCells.set(key, {
-            booking,
-            rowSpan: duration,
-            isFirstCell: true
-          });
-        } else {
-          // Subsequent cells - mark as skipped for rendering
-          skippedCells.add(key);
-        }
       }
     });
+    
+    // Create merged cell only if courts are contiguous
+    if (isContiguousCourts) {
+      // Find the top-left cell (earliest time, leftmost court)
+      const topLeftTimeSlot = `${startHour.toString().padStart(2, '0')}:00`;
+      const topLeftCourt = courts[minCourtIndex];
+      const topLeftKey = `${topLeftTimeSlot}-${topLeftCourt}`;
+      
+      // Mark the top-left cell as the merged cell
+      mergedCells.set(topLeftKey, {
+        booking,
+        rowSpan: duration,
+        colSpan: courtIndices.length,
+        isTopLeft: true
+      });
+      
+      // Mark all other cells in the rectangular area as skipped
+      for (let hour = startHour; hour < endHour; hour++) {
+        for (let courtIndex = minCourtIndex; courtIndex <= maxCourtIndex; courtIndex++) {
+          const timeSlot = `${hour.toString().padStart(2, '0')}:00`;
+          const court = courts[courtIndex];
+          const key = `${timeSlot}-${court}`;
+          
+          // Skip all cells except the top-left one
+          if (key !== topLeftKey) {
+            skippedCells.add(key);
+          }
+        }
+      }
+    } else {
+      // For non-contiguous courts, create separate merged cells for each court
+      booking.courtNumbers.forEach(court => {
+        const firstTimeSlot = `${startHour.toString().padStart(2, '0')}:00`;
+        const firstKey = `${firstTimeSlot}-${court}`;
+        
+        mergedCells.set(firstKey, {
+          booking,
+          rowSpan: duration,
+          colSpan: 1,
+          isTopLeft: true
+        });
+        
+        // Mark subsequent time slots for this court as skipped
+        for (let hour = startHour + 1; hour < endHour; hour++) {
+          const timeSlot = `${hour.toString().padStart(2, '0')}:00`;
+          const key = `${timeSlot}-${court}`;
+          skippedCells.add(key);
+        }
+      });
+    }
   });
 
-  // Use time slots from shared schema to ensure consistency
-  const timeSlots = TIME_SLOTS;
-
-  const courts = COURT_NUMBERS;
 
   if (isLoading) {
     return (
@@ -132,11 +179,13 @@ export default function CalendarView({ selectedDate }: CalendarViewProps) {
                       const mergedInfo = mergedCells.get(cellKey);
                       const booking = bookingGrid.get(cellKey);
                       const rowSpan = mergedInfo ? mergedInfo.rowSpan : 1;
+                      const colSpan = mergedInfo ? mergedInfo.colSpan : 1;
                       
                       return (
                         <td
                           key={cellKey}
                           rowSpan={rowSpan}
+                          colSpan={colSpan}
                           className={`border rounded-md p-1 text-xs transition-all hover:border-primary/50 ${
                             booking 
                               ? RENTAL_TYPE_COLORS[booking.rentalType as keyof typeof RENTAL_TYPE_COLORS]
@@ -159,7 +208,7 @@ export default function CalendarView({ selectedDate }: CalendarViewProps) {
                                 <div className="text-xs opacity-80">
                                   {booking.numberOfPlayers}p
                                 </div>
-                                {rowSpan > 1 && (
+                                {(rowSpan > 1 || colSpan > 1) && (
                                   <div className="text-xs opacity-60 mt-1">
                                     {booking.fromTime} - {booking.endTime}
                                   </div>
