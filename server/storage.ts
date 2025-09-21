@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Booking, type InsertBooking, users, bookings } from "@shared/schema";
+import { type User, type UpsertUser, type AdminCreateUser, type Booking, type InsertBooking, users, bookings } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -7,9 +7,11 @@ import { eq } from "drizzle-orm";
 // you might need
 
 export interface IStorage {
+  // User operations for Replit Auth
   getUser(id: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
   getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  createUser(user: AdminCreateUser): Promise<User>;
   
   // Booking methods
   getBookings(): Promise<Booking[]>;
@@ -29,15 +31,53 @@ export class DatabaseStorage implements IStorage {
     return user || undefined;
   }
 
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    // During transition phase, provide required legacy fields with placeholders
+    // Generate unique username to avoid conflicts
+    const uniqueUsername = userData.email || `replit_user_${userData.id}_${Date.now()}`;
+    
+    const userDataWithLegacy = {
+      ...userData,
+      username: uniqueUsername,
+      password: 'REPLIT_AUTH_USER', // Placeholder for Replit Auth users
+    };
+    
+    const [user] = await db
+      .insert(users)
+      .values(userDataWithLegacy)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          email: userDataWithLegacy.email,
+          firstName: userDataWithLegacy.firstName,
+          lastName: userDataWithLegacy.lastName,
+          profileImageUrl: userDataWithLegacy.profileImageUrl,
+          // Don't update legacy fields on conflict to avoid uniqueness issues
+        },
+      })
+      .returning();
+    return user;
+  }
+
   async getUserByUsername(username: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.username, username));
     return user || undefined;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
+  async createUser(userData: AdminCreateUser): Promise<User> {
+    // During transition phase, provide required legacy fields with placeholders
+    // Generate unique username to avoid conflicts
+    const uniqueUsername = userData.email || `admin_${randomUUID()}_${Date.now()}`;
+    
+    const userDataWithLegacy = {
+      ...userData,
+      username: uniqueUsername,
+      password: 'ADMIN_CREATED_USER', // Placeholder for admin-created users
+    };
+    
     const [user] = await db
       .insert(users)
-      .values(insertUser)
+      .values(userDataWithLegacy)
       .returning();
     return user;
   }
