@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
-import { Edit } from "lucide-react";
+import { Edit, Plus } from "lucide-react";
 import type { Booking } from "@shared/schema";
 import { COURT_NUMBERS, TIME_SLOTS } from "@shared/schema";
 
@@ -17,9 +17,10 @@ const RENTAL_TYPE_COLORS = {
 interface CalendarViewProps {
   selectedDate: Date;
   onEditBooking?: (booking: Booking) => void;
+  onAddBooking?: (court: string, time: string) => void;
 }
 
-export default function CalendarView({ selectedDate, onEditBooking }: CalendarViewProps) {
+export default function CalendarView({ selectedDate, onEditBooking, onAddBooking }: CalendarViewProps) {
   const dateString = format(selectedDate, "yyyy-MM-dd");
 
   const { data: allBookings = [], isLoading } = useQuery<Booking[]>({
@@ -46,7 +47,13 @@ export default function CalendarView({ selectedDate, onEditBooking }: CalendarVi
   bookings.forEach(booking => {
     // Parse start and end times
     const [startHour] = booking.fromTime.split(':').map(Number);
-    const [endHour] = booking.endTime.split(':').map(Number);
+    let endHour = booking.endTime.split(':').map(Number)[0];
+    
+    // Handle special case for 23:59 (treat as next day 00:00 for duration calculation)
+    if (booking.endTime === "23:59") {
+      endHour = 24;
+    }
+    
     const duration = endHour - startHour;
     
     // Get court indices for proper adjacency checking
@@ -193,7 +200,7 @@ export default function CalendarView({ selectedDate, onEditBooking }: CalendarVi
                           key={cellKey}
                           rowSpan={rowSpan}
                           colSpan={colSpan}
-                          className={`border rounded-md p-1 text-xs transition-all hover:border-primary/50 ${
+                          className={`border rounded-md p-1 text-xs transition-all hover:border-primary/50 relative group ${
                             booking 
                               ? RENTAL_TYPE_COLORS[booking.rentalType as keyof typeof RENTAL_TYPE_COLORS]
                               : "border-border bg-background hover:bg-muted/50"
@@ -203,8 +210,8 @@ export default function CalendarView({ selectedDate, onEditBooking }: CalendarVi
                           }}
                           data-testid={`cell-${time}-${court}`}
                         >
-                          {booking && (
-                            <div className="h-full flex flex-col justify-between group">
+                          {booking ? (
+                            <div className="h-full flex flex-col justify-between">
                               <div className="font-medium text-xs leading-tight">
                                 {booking.rentalType}
                               </div>
@@ -231,6 +238,24 @@ export default function CalendarView({ selectedDate, onEditBooking }: CalendarVi
                                   data-testid={`button-edit-calendar-${booking.id}`}
                                 >
                                   <Edit className="h-3 w-3" />
+                                </Button>
+                              )}
+                            </div>
+                          ) : (
+                            // Empty cell with hover "+" button
+                            <div className="h-full flex items-center justify-center">
+                              {onAddBooking && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="opacity-0 group-hover:opacity-100 transition-opacity p-1 h-auto"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onAddBooking(court, time);
+                                  }}
+                                  data-testid={`button-add-${time}-${court}`}
+                                >
+                                  <Plus className="h-4 w-4 text-muted-foreground hover:text-primary" />
                                 </Button>
                               )}
                             </div>

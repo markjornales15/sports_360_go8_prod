@@ -305,6 +305,41 @@ export default function Home() {
     setIsBookingModalOpen(true);
   };
 
+  const onAddBooking = (court: string, time: string) => {
+    // Calculate end time (default to 1 hour, handle boundary case)
+    const [hours] = time.split(':').map(Number);
+    let endTime: string;
+    if (hours >= 23) {
+      // Handle end-of-day boundary case
+      endTime = "23:59";
+    } else {
+      const endHour = hours + 1;
+      endTime = `${endHour.toString().padStart(2, '0')}:00`;
+    }
+    
+    setIsEditMode(false);
+    setEditingBooking(null);
+    form.reset({
+      date: dateString,
+      rentalType: "Court Rental",
+      courtNumbers: [court],
+      fromTime: time,
+      endTime: endTime,
+      totalHours: 1,
+      renterName: "",
+      numberOfPlayers: 2,
+      totalRentalFee: "450",
+      totalEntranceFee: "100",
+      paymentStatus: "Pending",
+      paymentMethod: "Cash",
+      referenceNo: "",
+      paymentReceivedBy: "Landy",
+      notes: "",
+      status: "active",
+    });
+    setIsBookingModalOpen(true);
+  };
+
   const cancelBooking = async (bookingId: string) => {
     try {
       await apiRequest("PUT", `/api/bookings/${bookingId}`, { status: "cancelled" });
@@ -579,7 +614,7 @@ export default function Home() {
           </TabsContent>
 
           <TabsContent value="calendar">
-            <CalendarView selectedDate={selectedDate} onEditBooking={openEditModal} />
+            <CalendarView selectedDate={selectedDate} onEditBooking={openEditModal} onAddBooking={onAddBooking} />
           </TabsContent>
         </Tabs>
 
