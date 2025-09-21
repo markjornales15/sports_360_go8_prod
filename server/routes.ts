@@ -5,6 +5,26 @@ import { insertBookingSchema, updateBookingSchema, adminCreateUserSchema, adminU
 import { setupAuth, isAuthenticated } from "./replitAuth";
 
 // Middleware to check super admin role
+const requireAdmin = async (req: any, res: any, next: any) => {
+  try {
+    const userId = req.user?.claims?.sub;
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    
+    const user = await storage.getUser(userId);
+    if (!user || (user.role !== "admin" && user.role !== "super_admin")) {
+      return res.status(403).json({ message: "Admin access required" });
+    }
+    
+    req.currentUser = user;
+    next();
+  } catch (error) {
+    console.error("Error checking admin access:", error);
+    res.status(500).json({ message: "Failed to verify permissions" });
+  }
+};
+
 const requireSuperAdmin = async (req: any, res: any, next: any) => {
   try {
     const userId = req.user?.claims?.sub;
@@ -112,7 +132,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   // Booking routes
-  app.get("/api/bookings", async (req, res) => {
+  app.get("/api/bookings", isAuthenticated, async (req, res) => {
     try {
       const bookings = await storage.getBookings();
       res.json(bookings);
@@ -121,7 +141,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/bookings/by-date/:date", async (req, res) => {
+  app.get("/api/bookings/by-date/:date", isAuthenticated, async (req, res) => {
     try {
       const { date } = req.params;
       const bookings = await storage.getBookingsByDate(date);
@@ -131,7 +151,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/bookings/:id", async (req, res) => {
+  app.get("/api/bookings/:id", isAuthenticated, async (req, res) => {
     try {
       const { id } = req.params;
       const booking = await storage.getBooking(id);
@@ -194,13 +214,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const validatedData = updateBookingSchema.parse(req.body);
       
+      // Get current booking to check ownership and conflicts
+      const currentBooking = await storage.getBooking(id);
+      if (!currentBooking) {
+        return res.status(404).json({ error: "Booking not found" });
+      }
+      
+      // Check ownership: only booking creator or admin+ can modify
+      const userId = req.user?.claims?.sub || req.user?.id;
+      const user = await storage.getUser(userId);
+      
+      const isBookingOwner = currentBooking.createdBy === userId;
+      const isAdminOrAbove = user && (user.role === "admin" || user.role === "super_admin");
+      
+      if (!isBookingOwner && !isAdminOrAbove) {
+        return res.status(403).json({ error: "You can only modify your own bookings" });
+      }
+      
       // If updating date/time/courts, check for conflicts
       if (validatedData.date || validatedData.fromTime || validatedData.endTime || validatedData.courtNumbers) {
-        // Get current booking to fill in missing fields
-        const currentBooking = await storage.getBooking(id);
-        if (!currentBooking) {
-          return res.status(404).json({ error: "Booking not found" });
-        }
         
         const conflicts = await storage.checkBookingConflicts(
           validatedData.date || currentBooking.date,
@@ -224,10 +256,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Add audit trail - set updatedBy to current user
-      const user = req.user as any;
       const bookingDataWithAudit = {
         ...validatedData,
-        updatedBy: user.claims?.sub || user.id,
+        updatedBy: userId,
       };
       
       const booking = await storage.updateBooking(id, bookingDataWithAudit);
@@ -244,11 +275,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       
+      // Get current booking to check ownership
+      const currentBooking = await storage.getBooking(id);
+      if (!currentBooking) {
+        return res.status(404).json({ error: "Booking not found" });
+      }
+      
+      // Check ownership: only booking creator or admin+ can cancel
+      const userId = req.user?.claims?.sub || req.user?.id;
+      const user = await storage.getUser(userId);
+      
+      const isBookingOwner = currentBooking.createdBy === userId;
+      const isAdminOrAbove = user && (user.role === "admin" || user.role === "super_admin");
+      
+      if (!isBookingOwner && !isAdminOrAbove) {
+        return res.status(403).json({ error: "You can only cancel your own bookings" });
+      }
+      
       // Soft delete: set status to cancelled and track who cancelled it
-      const user = req.user as any;
       const bookingDataWithAudit = {
         status: "cancelled",
-        updatedBy: user.claims?.sub || user.id,
+        updatedBy: userId,
       };
       
       const booking = await storage.updateBooking(id, bookingDataWithAudit);

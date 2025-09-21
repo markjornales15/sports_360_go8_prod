@@ -162,7 +162,7 @@ export type UpdateBookingWithAudit = z.infer<typeof updateBookingWithAuditSchema
 export type Booking = typeof bookings.$inferSelect;
 
 // User roles
-export const USER_ROLES = ["user", "admin"] as const;
+export const USER_ROLES = ["user", "admin", "super_admin"] as const;
 export type UserRole = typeof USER_ROLES[number];
 
 // Rental type options

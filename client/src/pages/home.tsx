@@ -30,6 +30,7 @@ import { format, addDays, subDays } from "date-fns";
 import { queryClient } from "@/lib/queryClient";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/auth-context";
 import type { Booking, InsertBooking } from "@shared/schema";
 import { insertBookingSchema, RENTAL_TYPES, COURT_NUMBERS, FROM_TIME_SLOTS, TO_TIME_SLOTS, PAYMENT_STATUS, PAYMENT_METHODS, PAYMENT_RECEIVED_BY, BOOKING_STATUS } from "@shared/schema";
 import CalendarView from "@/components/calendar-view";
@@ -66,6 +67,7 @@ export default function Home() {
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const dateString = format(selectedDate, "yyyy-MM-dd");
   const { toast } = useToast();
+  const { user } = useAuth();
 
   const { data: selectedDateBookings = [], isLoading } = useQuery<Booking[]>({
     queryKey: ["/api/bookings/by-date", dateString],
@@ -435,6 +437,19 @@ export default function Home() {
     setIsBookingModalOpen(true);
   };
 
+  // Check if user can modify a booking (owner or admin+)
+  const canModifyBooking = (booking: Booking): boolean => {
+    if (!user) return false;
+    
+    // Admin and super admin can modify any booking
+    if (user.role === "admin" || user.role === "super_admin") {
+      return true;
+    }
+    
+    // Regular users can only modify their own bookings
+    return booking.createdBy === user.id;
+  };
+
   const cancelBooking = async (bookingId: string) => {
     try {
       await apiRequest("PUT", `/api/bookings/${bookingId}`, { status: "cancelled" });
@@ -684,44 +699,48 @@ export default function Home() {
                             </div>
                           </div>
                           <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openEditModal(booking)}
-                              data-testid={`button-edit-${booking.id}`}
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
+                            {canModifyBooking(booking) && (
+                              <>
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  data-testid={`button-cancel-${booking.id}`}
+                                  onClick={() => openEditModal(booking)}
+                                  data-testid={`button-edit-${booking.id}`}
                                 >
-                                  <X className="h-4 w-4" />
+                                  <Edit className="h-4 w-4" />
                                 </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent data-testid="dialog-cancel-confirmation">
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>Cancel Booking</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    Are you sure you want to cancel this booking for {booking.renterName}? 
-                                    This action will remove it from the calendar but keep it in the dashboard for record-keeping.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel data-testid="button-cancel-dialog-cancel">Cancel</AlertDialogCancel>
-                                  <AlertDialogAction 
-                                    onClick={() => cancelBooking(booking.id)}
-                                    data-testid="button-cancel-dialog-confirm"
-                                    className="bg-red-600 hover:bg-red-700"
-                                  >
-                                    Yes, Cancel Booking
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      data-testid={`button-cancel-${booking.id}`}
+                                    >
+                                      <X className="h-4 w-4" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent data-testid="dialog-cancel-confirmation">
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>Cancel Booking</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                        Are you sure you want to cancel this booking for {booking.renterName}? 
+                                        This action will remove it from the calendar but keep it in the dashboard for record-keeping.
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel data-testid="button-cancel-dialog-cancel">Cancel</AlertDialogCancel>
+                                      <AlertDialogAction 
+                                        onClick={() => cancelBooking(booking.id)}
+                                        data-testid="button-cancel-dialog-confirm"
+                                        className="bg-red-600 hover:bg-red-700"
+                                      >
+                                        Yes, Cancel Booking
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
