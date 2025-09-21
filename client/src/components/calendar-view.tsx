@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
 import { Edit, Plus } from "lucide-react";
 import type { Booking } from "@shared/schema";
-import { COURT_NUMBERS, TIME_SLOTS } from "@shared/schema";
+import { COURT_NUMBERS, FROM_TIME_SLOTS } from "@shared/schema";
 
 const RENTAL_TYPE_COLORS = {
   "Court Rental": "bg-blue-200/20 border-blue-300 text-blue-800 dark:bg-blue-900/20 dark:border-blue-700 dark:text-blue-200",
@@ -36,7 +36,7 @@ export default function CalendarView({ selectedDate, onEditBooking, onAddBooking
   const bookings = allBookings.filter(booking => booking.status !== "cancelled");
 
   // Use time slots and courts from shared schema to ensure consistency
-  const timeSlots = TIME_SLOTS;
+  const timeSlots = FROM_TIME_SLOTS;
   const courts = COURT_NUMBERS;
 
   // Create booking grid and merged cell information

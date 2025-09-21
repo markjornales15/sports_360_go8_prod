@@ -29,7 +29,7 @@ import { queryClient } from "@/lib/queryClient";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Booking, InsertBooking } from "@shared/schema";
-import { insertBookingSchema, RENTAL_TYPES, COURT_NUMBERS, TIME_SLOTS, PAYMENT_STATUS, PAYMENT_METHODS, PAYMENT_RECEIVED_BY, BOOKING_STATUS } from "@shared/schema";
+import { insertBookingSchema, RENTAL_TYPES, COURT_NUMBERS, FROM_TIME_SLOTS, TO_TIME_SLOTS, PAYMENT_STATUS, PAYMENT_METHODS, PAYMENT_RECEIVED_BY, BOOKING_STATUS } from "@shared/schema";
 import CalendarView from "@/components/calendar-view";
 import logoUrl from "@assets/TPG_1758442491678.jpg";
 
@@ -146,8 +146,8 @@ export default function Home() {
     const fromMinutes = timeToMinutes(fromTime);
     let endMinutes = timeToMinutes(endTime);
     
-    // Handle 23:59 as next day 00:00
-    if (endTime === "23:59") {
+    // Handle 00:00 as next day midnight
+    if (endTime === "00:00") {
       endMinutes = 24 * 60; // Next day midnight
     }
     
@@ -156,7 +156,7 @@ export default function Home() {
 
   // Helper function to format time for display (converts 23:59 to 00:00)
   const formatTimeForDisplay = (time: string): string => {
-    return time === "23:59" ? "00:00" : time;
+    return time === "00:00" ? "00:00 (Midnight)" : time;
   };
 
   // Booking form setup
@@ -171,8 +171,11 @@ export default function Home() {
       totalHours: 1,
       renterName: "",
       numberOfPlayers: 2,
-      totalRentalFee: "450",
-      totalEntranceFee: "100",
+      totalRentalFee: "400",
+      totalEntranceFee: "0",
+      regularPaddleQty: 0,
+      brandedPaddleQty: 0,
+      lockerQty: 0,
       paymentStatus: "Pending",
       paymentMethod: "Cash",
       referenceNo: "",
@@ -186,21 +189,71 @@ export default function Home() {
   const watchedFromTime = form.watch("fromTime");
   const watchedEndTime = form.watch("endTime");
   const watchedNumberOfPlayers = form.watch("numberOfPlayers");
+  const watchedRentalType = form.watch("rentalType");
+  const watchedRegularPaddleQty = form.watch("regularPaddleQty");
+  const watchedBrandedPaddleQty = form.watch("brandedPaddleQty");
+  const watchedLockerQty = form.watch("lockerQty");
+
+  // Helper function to calculate rental fee based on rental type and time
+  const calculateRentalFee = (rentalType: string, fromTime: string, endTime: string, hours: number): number => {
+    if (rentalType === "Court Rental") {
+      return hours * 400; // 400 per hour
+    }
+    return 0; // No rental fee for other types
+  };
+
+  // Helper function to calculate entrance fee based on rental type and time
+  const calculateEntranceFee = (rentalType: string, fromTime: string, endTime: string, numberOfPlayers: number): number => {
+    if (rentalType === "Open Play") {
+      const fromMinutes = timeToMinutes(fromTime);
+      let endMinutes = timeToMinutes(endTime);
+      
+      // Handle 00:00 as next day midnight
+      if (endTime === "00:00") {
+        endMinutes = 24 * 60;
+      }
+      
+      // Check if time falls within morning period (7:00-12:00)
+      const morningStart = timeToMinutes("07:00");
+      const morningEnd = timeToMinutes("12:00");
+      
+      // Check if time falls within evening period (16:00-00:00)
+      const eveningStart = timeToMinutes("16:00");
+      const eveningEnd = 24 * 60; // Midnight
+      
+      // If booking spans both periods or neither, default to higher rate
+      if ((fromMinutes >= morningStart && fromMinutes < morningEnd) && 
+          (endMinutes <= morningEnd)) {
+        return numberOfPlayers * 150; // Morning rate: 150 per player
+      } else if ((fromMinutes >= eveningStart && fromMinutes < eveningEnd)) {
+        return numberOfPlayers * 250; // Evening rate: 250 per player
+      } else {
+        // If it spans multiple periods or falls outside defined periods, use higher rate
+        return numberOfPlayers * 250;
+      }
+    }
+    return 0; // No entrance fee for other types
+  };
 
   // Auto-calculate values based on current form state
   const calculatedHours = calculateHours(watchedFromTime, watchedEndTime);
-  const calculatedRentalFee = calculatedHours * 450;
-  const calculatedEntranceFee = watchedNumberOfPlayers * 50; // 50 per player
+  const calculatedRentalFee = calculateRentalFee(watchedRentalType, watchedFromTime, watchedEndTime, calculatedHours);
+  const calculatedEntranceFee = calculateEntranceFee(watchedRentalType, watchedFromTime, watchedEndTime, watchedNumberOfPlayers);
+  
+  // Calculate additional rental fees
+  const calculatedRegularPaddleFee = watchedRegularPaddleQty * 50;
+  const calculatedBrandedPaddleFee = watchedBrandedPaddleQty * 100;
+  const calculatedLockerFee = watchedLockerQty * 50;
 
   // Auto-update calculated values when dependencies change
   useEffect(() => {
     form.setValue("totalHours", calculatedHours);
     form.setValue("totalRentalFee", calculatedRentalFee.toString());
-  }, [watchedFromTime, watchedEndTime, calculatedHours, calculatedRentalFee, form]);
+  }, [watchedFromTime, watchedEndTime, watchedRentalType, calculatedHours, calculatedRentalFee, form]);
 
   useEffect(() => {
     form.setValue("totalEntranceFee", calculatedEntranceFee.toString());
-  }, [watchedNumberOfPlayers, calculatedEntranceFee, form]);
+  }, [watchedFromTime, watchedEndTime, watchedRentalType, watchedNumberOfPlayers, calculatedEntranceFee, form]);
 
   const createBookingMutation = useMutation({
     mutationFn: (data: InsertBooking) => apiRequest("POST", "/api/bookings", data),
@@ -722,7 +775,7 @@ export default function Home() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {TIME_SLOTS.map((time) => (
+                            {FROM_TIME_SLOTS.map((time) => (
                               <SelectItem key={time} value={time}>
                                 {time}
                               </SelectItem>
@@ -738,10 +791,14 @@ export default function Home() {
                     name="endTime"
                     render={({ field }) => {
                       // Filter end time options based on from time
-                      const fromTimeIndex = TIME_SLOTS.indexOf(watchedFromTime as any);
+                      const fromTimeIndex = FROM_TIME_SLOTS.indexOf(watchedFromTime as any);
                       const availableEndTimes = fromTimeIndex >= 0 
-                        ? TIME_SLOTS.slice(fromTimeIndex + 1)
-                        : TIME_SLOTS;
+                        ? TO_TIME_SLOTS.filter(time => {
+                            const fromMinutes = timeToMinutes(watchedFromTime);
+                            const endMinutes = time === "00:00" ? 24 * 60 : timeToMinutes(time);
+                            return endMinutes > fromMinutes;
+                          })
+                        : TO_TIME_SLOTS;
                       
                       return (
                         <FormItem>
@@ -755,7 +812,7 @@ export default function Home() {
                             <SelectContent>
                               {availableEndTimes.map((time) => (
                                 <SelectItem key={time} value={time}>
-                                  {time === "23:59" ? "23:59 (Midnight)" : time}
+                                  {time === "00:00" ? "00:00 (Midnight)" : time}
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -828,7 +885,7 @@ export default function Home() {
                     name="totalRentalFee"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Total Rental Fee (PHP 450/hour)</FormLabel>
+                        <FormLabel>Total Rental Fee (Court Rental: PHP 400/hour)</FormLabel>
                         <FormControl>
                           <div className="relative">
                             <Input 
@@ -856,7 +913,7 @@ export default function Home() {
                     name="totalEntranceFee"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Total Entrance Fee (PHP 50/player)</FormLabel>
+                        <FormLabel>Total Entrance Fee (Open Play: 150/player 7AM-12NN, 250/player 4PM-12MN)</FormLabel>
                         <FormControl>
                           <div className="relative">
                             <Input 
@@ -879,6 +936,85 @@ export default function Home() {
                       </FormItem>
                     )}
                   />
+                </div>
+
+                {/* Paddle and Locker Rentals */}
+                <div className="space-y-4">
+                  <h3 className="text-lg font-semibold">Additional Rentals</h3>
+                  <div className="grid grid-cols-3 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="regularPaddleQty"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Regular Paddle (PHP 50 each)</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              min="0" 
+                              {...field} 
+                              onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                              data-testid="input-regular-paddle"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="brandedPaddleQty"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Branded Paddle (PHP 100 each)</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              min="0" 
+                              {...field} 
+                              onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                              data-testid="input-branded-paddle"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="lockerQty"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Locker (PHP 50 each)</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              min="0" 
+                              {...field} 
+                              onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                              data-testid="input-locker"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  
+                  {/* Total Additional Fees Display */}
+                  {(calculatedRegularPaddleFee > 0 || calculatedBrandedPaddleFee > 0 || calculatedLockerFee > 0) && (
+                    <div className="bg-muted/30 p-4 rounded-lg">
+                      <h4 className="font-medium mb-2">Additional Rental Fees:</h4>
+                      <div className="space-y-1 text-sm">
+                        {calculatedRegularPaddleFee > 0 && <div>Regular Paddles: PHP {calculatedRegularPaddleFee}</div>}
+                        {calculatedBrandedPaddleFee > 0 && <div>Branded Paddles: PHP {calculatedBrandedPaddleFee}</div>}
+                        {calculatedLockerFee > 0 && <div>Lockers: PHP {calculatedLockerFee}</div>}
+                        <div className="font-semibold pt-2 border-t border-border/50">
+                          Total Additional: PHP {calculatedRegularPaddleFee + calculatedBrandedPaddleFee + calculatedLockerFee}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
