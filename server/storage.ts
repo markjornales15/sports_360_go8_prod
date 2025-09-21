@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Booking, type InsertBooking, users, bookings } from "@shared/schema";
+import { type User, type InsertUser, type UpdateUser, type ResetPassword, type Booking, type InsertBooking, users, bookings } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -7,9 +7,15 @@ import { eq } from "drizzle-orm";
 // you might need
 
 export interface IStorage {
+  // User methods
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getAllUsers(): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, user: UpdateUser): Promise<User | undefined>;
+  resetUserPassword(id: string, password: ResetPassword): Promise<User | undefined>;
+  suspendUser(id: string): Promise<User | undefined>;
+  deleteUser(id: string): Promise<boolean>;
   
   // Booking methods
   getBookings(): Promise<Booking[]>;
@@ -24,6 +30,7 @@ export interface IStorage {
 // MemStorage class removed - using DatabaseStorage with PostgreSQL
 
 export class DatabaseStorage implements IStorage {
+  // User methods
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user || undefined;
@@ -34,12 +41,51 @@ export class DatabaseStorage implements IStorage {
     return user || undefined;
   }
 
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users);
+  }
+
   async createUser(insertUser: InsertUser): Promise<User> {
     const [user] = await db
       .insert(users)
       .values(insertUser)
       .returning();
     return user;
+  }
+
+  async updateUser(id: string, updateData: UpdateUser): Promise<User | undefined> {
+    const [updatedUser] = await db
+      .update(users)
+      .set(updateData)
+      .where(eq(users.id, id))
+      .returning();
+    return updatedUser || undefined;
+  }
+
+  async resetUserPassword(id: string, passwordData: ResetPassword): Promise<User | undefined> {
+    const [updatedUser] = await db
+      .update(users)
+      .set({ password: passwordData.password })
+      .where(eq(users.id, id))
+      .returning();
+    return updatedUser || undefined;
+  }
+
+  async suspendUser(id: string): Promise<User | undefined> {
+    const [updatedUser] = await db
+      .update(users)
+      .set({ status: "suspended" })
+      .where(eq(users.id, id))
+      .returning();
+    return updatedUser || undefined;
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    const result = await db
+      .delete(users)
+      .where(eq(users.id, id))
+      .returning();
+    return result.length > 0;
   }
 
   // Booking methods
