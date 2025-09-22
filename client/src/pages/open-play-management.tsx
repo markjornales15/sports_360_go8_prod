@@ -74,6 +74,10 @@ function OpenPlayManagementContent() {
       regularPaddleFee: "0",
       brandedPaddleFee: "0",
       lockerFee: "0",
+      tshirtQty: 0,
+      tshirtAmount: "0.00",
+      ballQty: 0,
+      ballAmount: "0.00",
       totalAmountPaid: "0",
       paymentMethod: "Cash",
       referenceNo: "",
@@ -87,15 +91,19 @@ function OpenPlayManagementContent() {
   const watchedRegularPaddleFee = addPlayerForm.watch("regularPaddleFee");
   const watchedBrandedPaddleFee = addPlayerForm.watch("brandedPaddleFee");
   const watchedLockerFee = addPlayerForm.watch("lockerFee");
+  const watchedTshirtAmount = addPlayerForm.watch("tshirtAmount");
+  const watchedBallAmount = addPlayerForm.watch("ballAmount");
   
   useEffect(() => {
     const opFee = parseFloat(watchedOpFee) || 0;
     const regularPaddleFee = parseFloat(watchedRegularPaddleFee) || 0;
     const brandedPaddleFee = parseFloat(watchedBrandedPaddleFee) || 0;
     const lockerFee = parseFloat(watchedLockerFee) || 0;
-    const totalAmountPaid = (opFee + regularPaddleFee + brandedPaddleFee + lockerFee).toFixed(2);
+    const tshirtAmount = parseFloat(watchedTshirtAmount) || 0;
+    const ballAmount = parseFloat(watchedBallAmount) || 0;
+    const totalAmountPaid = (opFee + regularPaddleFee + brandedPaddleFee + lockerFee + tshirtAmount + ballAmount).toFixed(2);
     addPlayerForm.setValue("totalAmountPaid", totalAmountPaid);
-  }, [watchedOpFee, watchedRegularPaddleFee, watchedBrandedPaddleFee, watchedLockerFee, addPlayerForm]);
+  }, [watchedOpFee, watchedRegularPaddleFee, watchedBrandedPaddleFee, watchedLockerFee, watchedTshirtAmount, watchedBallAmount, addPlayerForm]);
 
   // Edit player form
   const editPlayerForm = useForm<InsertOpenPlayPlayer>({
@@ -108,6 +116,10 @@ function OpenPlayManagementContent() {
       regularPaddleFee: "0",
       brandedPaddleFee: "0",
       lockerFee: "0",
+      tshirtQty: 0,
+      tshirtAmount: "0.00",
+      ballQty: 0,
+      ballAmount: "0.00",
       totalAmountPaid: "",
       paymentMethod: "Cash",
       referenceNo: "",
@@ -195,6 +207,10 @@ function OpenPlayManagementContent() {
         regularPaddleFee: "0",
         brandedPaddleFee: "0",
         lockerFee: "0",
+        tshirtQty: 0,
+        tshirtAmount: "0.00",
+        ballQty: 0,
+        ballAmount: "0.00",
         totalAmountPaid: "0",
         paymentMethod: "Cash",
         referenceNo: "",
@@ -215,6 +231,10 @@ function OpenPlayManagementContent() {
       regularPaddleFee: player.regularPaddleFee || "0",
       brandedPaddleFee: player.brandedPaddleFee || "0",
       lockerFee: player.lockerFee || "0",
+      tshirtQty: player.tshirtQty || 0,
+      tshirtAmount: player.tshirtAmount || "0.00",
+      ballQty: player.ballQty || 0,
+      ballAmount: player.ballAmount || "0.00",
       totalAmountPaid: player.totalAmountPaid,
       paymentMethod: player.paymentMethod,
       referenceNo: player.referenceNo || "",
@@ -240,7 +260,9 @@ function OpenPlayManagementContent() {
     const regularPaddleFee = parseFloat(data.regularPaddleFee) || 0;
     const brandedPaddleFee = parseFloat(data.brandedPaddleFee) || 0;
     const lockerFee = parseFloat(data.lockerFee) || 0;
-    const totalAmountPaid = (opFee + regularPaddleFee + brandedPaddleFee + lockerFee).toFixed(2);
+    const tshirtAmount = parseFloat(data.tshirtAmount) || 0;
+    const ballAmount = parseFloat(data.ballAmount) || 0;
+    const totalAmountPaid = (opFee + regularPaddleFee + brandedPaddleFee + lockerFee + tshirtAmount + ballAmount).toFixed(2);
     
     updatePlayerMutation.mutate({
       id: selectedPlayer.id,
@@ -637,6 +659,89 @@ function OpenPlayManagementContent() {
                     )}
                   />
                 </div>
+
+                {/* Add-ons Section */}
+                <div className="space-y-4">
+                  <h4 className="text-lg font-semibold">Add-ons</h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-3">
+                      <h5 className="text-sm font-medium text-muted-foreground">T-shirts</h5>
+                      <div className="grid grid-cols-2 gap-2">
+                        <FormField
+                          control={addPlayerForm.control}
+                          name="tshirtQty"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Quantity</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  type="number" 
+                                  min="0" 
+                                  placeholder="0"
+                                  {...field} 
+                                  onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                                  data-testid="input-add-tshirt-qty" 
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={addPlayerForm.control}
+                          name="tshirtAmount"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Total Amount</FormLabel>
+                              <FormControl>
+                                <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-tshirt-amount" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      <h5 className="text-sm font-medium text-muted-foreground">Balls</h5>
+                      <div className="grid grid-cols-2 gap-2">
+                        <FormField
+                          control={addPlayerForm.control}
+                          name="ballQty"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Quantity</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  type="number" 
+                                  min="0" 
+                                  placeholder="0"
+                                  {...field} 
+                                  onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                                  data-testid="input-add-ball-qty" 
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={addPlayerForm.control}
+                          name="ballAmount"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Total Amount</FormLabel>
+                              <FormControl>
+                                <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-ball-amount" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
               <FormField
                 control={addPlayerForm.control}
@@ -812,6 +917,89 @@ function OpenPlayManagementContent() {
                       </FormItem>
                     )}
                   />
+                </div>
+
+                {/* Add-ons Section */}
+                <div className="space-y-4">
+                  <h4 className="text-lg font-semibold">Add-ons</h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-3">
+                      <h5 className="text-sm font-medium text-muted-foreground">T-shirts</h5>
+                      <div className="grid grid-cols-2 gap-2">
+                        <FormField
+                          control={editPlayerForm.control}
+                          name="tshirtQty"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Quantity</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  type="number" 
+                                  min="0" 
+                                  placeholder="0"
+                                  {...field} 
+                                  onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                                  data-testid="input-edit-tshirt-qty" 
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={editPlayerForm.control}
+                          name="tshirtAmount"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Total Amount</FormLabel>
+                              <FormControl>
+                                <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-edit-tshirt-amount" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      <h5 className="text-sm font-medium text-muted-foreground">Balls</h5>
+                      <div className="grid grid-cols-2 gap-2">
+                        <FormField
+                          control={editPlayerForm.control}
+                          name="ballQty"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Quantity</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  type="number" 
+                                  min="0" 
+                                  placeholder="0"
+                                  {...field} 
+                                  onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                                  data-testid="input-edit-ball-qty" 
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={editPlayerForm.control}
+                          name="ballAmount"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Total Amount</FormLabel>
+                              <FormControl>
+                                <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-edit-ball-amount" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
               <FormField

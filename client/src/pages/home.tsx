@@ -196,6 +196,10 @@ export default function Home() {
       regularPaddleQty: 0,
       brandedPaddleQty: 0,
       lockerQty: 0,
+      tshirtQty: 0,
+      tshirtAmount: "0.00",
+      ballQty: 0,
+      ballAmount: "0.00",
       totalAmountToPay: "500",
       paymentStatus: "Pending",
       paymentMethod: "Cash",
@@ -215,6 +219,10 @@ export default function Home() {
   const watchedRegularPaddleQty = form.watch("regularPaddleQty");
   const watchedBrandedPaddleQty = form.watch("brandedPaddleQty");
   const watchedLockerQty = form.watch("lockerQty");
+  const watchedTshirtQty = form.watch("tshirtQty");
+  const watchedTshirtAmount = form.watch("tshirtAmount");
+  const watchedBallQty = form.watch("ballQty");
+  const watchedBallAmount = form.watch("ballAmount");
   
   // Watch for manual changes in fee fields
   const watchedTotalRentalFee = form.watch("totalRentalFee");
@@ -278,11 +286,15 @@ export default function Home() {
   const calculatedBrandedPaddleFee = (watchedBrandedPaddleQty || 0) * 100;
   const calculatedLockerFee = (watchedLockerQty || 0) * 50;
   
+  // Calculate add-on fees
+  const tshirtTotalAmount = parseFloat(watchedTshirtAmount || "0") || 0;
+  const ballTotalAmount = parseFloat(watchedBallAmount || "0") || 0;
+  
   // Keep base rental fee separate from additional items
   const calculatedRentalFee = baseRentalFee || 0;
   
-  // Calculate total of additional rental items
-  const totalAdditionalFees = calculatedRegularPaddleFee + calculatedBrandedPaddleFee + calculatedLockerFee;
+  // Calculate total of additional rental items and add-ons
+  const totalAdditionalFees = calculatedRegularPaddleFee + calculatedBrandedPaddleFee + calculatedLockerFee + tshirtTotalAmount + ballTotalAmount;
   
   // Calculate total amount to pay - use manual values if available, otherwise use calculated
   const currentRentalFee = parseFloat(watchedTotalRentalFee || "0") || calculatedRentalFee || 0;
@@ -293,7 +305,7 @@ export default function Home() {
   useEffect(() => {
     form.setValue("totalHours", calculatedHours);
     form.setValue("totalRentalFee", calculatedRentalFee.toString());
-  }, [watchedFromTime, watchedEndTime, watchedRentalType, watchedCourtNumbers, watchedRegularPaddleQty, watchedBrandedPaddleQty, watchedLockerQty, calculatedHours, calculatedRentalFee, form]);
+  }, [watchedFromTime, watchedEndTime, watchedRentalType, watchedCourtNumbers, watchedRegularPaddleQty, watchedBrandedPaddleQty, watchedLockerQty, watchedTshirtQty, watchedTshirtAmount, watchedBallQty, watchedBallAmount, calculatedHours, calculatedRentalFee, form]);
 
   useEffect(() => {
     form.setValue("totalEntranceFee", calculatedEntranceFee.toString());
@@ -404,6 +416,10 @@ export default function Home() {
       regularPaddleQty: booking.regularPaddleQty || 0,
       brandedPaddleQty: booking.brandedPaddleQty || 0,
       lockerQty: booking.lockerQty || 0,
+      tshirtQty: booking.tshirtQty || 0,
+      tshirtAmount: booking.tshirtAmount || "0.00",
+      ballQty: booking.ballQty || 0,
+      ballAmount: booking.ballAmount || "0.00",
       totalAmountToPay: booking.totalAmountToPay || "0",
       paymentStatus: booking.paymentStatus,
       paymentMethod: booking.paymentMethod,
@@ -443,6 +459,10 @@ export default function Home() {
       regularPaddleQty: 0,
       brandedPaddleQty: 0,
       lockerQty: 0,
+      tshirtQty: 0,
+      tshirtAmount: "0.00",
+      ballQty: 0,
+      ballAmount: "0.00",
       totalAmountToPay: "500",
       paymentStatus: "Pending",
       paymentMethod: "Cash",
@@ -885,286 +905,309 @@ export default function Home() {
               <DialogTitle>{isEditMode ? "Edit Booking" : "Create New Booking"}</DialogTitle>
             </DialogHeader>
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="date"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Date</FormLabel>
-                        <FormControl>
-                          <Input type="date" {...field} data-testid="input-date" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="rentalType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Rental Type</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger data-testid="select-rental-type">
-                              <SelectValue placeholder="Select rental type" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {RENTAL_TYPES.map((type) => (
-                              <SelectItem key={type} value={type}>
-                                {type}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-
-                <FormField
-                  control={form.control}
-                  name="courtNumbers"
-                  render={() => (
-                    <FormItem>
-                      <FormLabel>Courts</FormLabel>
-                      <div className="grid grid-cols-3 gap-2">
-                        {COURT_NUMBERS.map((court) => (
-                          <FormField
-                            key={court}
-                            control={form.control}
-                            name="courtNumbers"
-                            render={({ field }) => {
-                              return (
-                                <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                                  <FormControl>
-                                    <Checkbox
-                                      checked={field.value?.includes(court)}
-                                      onCheckedChange={(checked) => {
-                                        return checked
-                                          ? field.onChange([...field.value, court])
-                                          : field.onChange(
-                                              field.value?.filter((value) => value !== court)
-                                            );
-                                      }}
-                                      data-testid={`checkbox-court-${court}`}
-                                    />
-                                  </FormControl>
-                                  <FormLabel className="text-sm font-normal">
-                                    {court}
-                                  </FormLabel>
-                                </FormItem>
-                              );
-                            }}
-                          />
-                        ))}
-                      </div>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <div className="grid grid-cols-3 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="fromTime"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>From Time</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger data-testid="select-from-time">
-                              <SelectValue />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {FROM_TIME_SLOTS.map((time) => (
-                              <SelectItem key={time} value={time}>
-                                {time}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="endTime"
-                    render={({ field }) => {
-                      // Filter end time options based on from time
-                      const fromTimeIndex = FROM_TIME_SLOTS.indexOf(watchedFromTime as any);
-                      const availableEndTimes = fromTimeIndex >= 0 
-                        ? TO_TIME_SLOTS.filter(time => {
-                            const fromMinutes = timeToMinutes(watchedFromTime);
-                            const endMinutes = time === "00:00" ? 24 * 60 : timeToMinutes(time);
-                            return endMinutes > fromMinutes;
-                          })
-                        : TO_TIME_SLOTS;
-                      
-                      return (
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                {/* Basic Information Section */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 pb-2 border-b border-border/30">
+                    <div className="w-2 h-2 bg-primary rounded-full"></div>
+                    <h3 className="text-lg font-semibold text-foreground">Basic Information</h3>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="date"
+                      render={({ field }) => (
                         <FormItem>
-                          <FormLabel>To Time</FormLabel>
+                          <FormLabel>Date</FormLabel>
+                          <FormControl>
+                            <Input type="date" {...field} data-testid="input-date" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="rentalType"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Rental Type</FormLabel>
                           <Select onValueChange={field.onChange} defaultValue={field.value}>
                             <FormControl>
-                              <SelectTrigger data-testid="select-end-time">
-                                <SelectValue />
+                              <SelectTrigger data-testid="select-rental-type">
+                                <SelectValue placeholder="Select rental type" />
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                              {availableEndTimes.map((time) => (
-                                <SelectItem key={time} value={time}>
-                                  {time === "00:00" ? "00:00 (Midnight)" : time}
+                              {RENTAL_TYPES.map((type) => (
+                                <SelectItem key={type} value={type}>
+                                  {type}
                                 </SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
                           <FormMessage />
                         </FormItem>
-                      );
-                    }}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="totalHours"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Total Hours <span className="text-xs text-muted-foreground">(Auto-calculated)</span></FormLabel>
-                        <FormControl>
-                          <Input 
-                            type="number"
-                            {...field}
-                            value={calculatedHours}
-                            readOnly
-                            className="bg-muted"
-                            data-testid="input-total-hours"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                      )}
+                    />
+                  </div>
 
-                <div className="grid grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
-                    name="renterName"
-                    render={({ field }) => (
+                    name="courtNumbers"
+                    render={() => (
                       <FormItem>
-                        <FormLabel>Renter Name</FormLabel>
-                        <FormControl>
-                          <Input {...field} data-testid="input-renter-name" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="numberOfPlayers"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Number of Players</FormLabel>
-                        <FormControl>
-                          <Input 
-                            type="number" 
-                            min="1" 
-                            {...field} 
-                            onChange={(e) => field.onChange(parseInt(e.target.value))}
-                            data-testid="input-number-of-players"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="contactNumber"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Contact Number <span className="text-xs text-muted-foreground">(Optional)</span></FormLabel>
-                        <FormControl>
-                          <Input placeholder="e.g. +63 9XX XXX XXXX" {...field} data-testid="input-contact-number" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <div></div> {/* Empty div for grid alignment */}
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="totalRentalFee"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Total Rental Fee (Court Rental: PHP 400/hour)</FormLabel>
-                        <FormControl>
-                          <div className="relative">
-                            <Input 
-                              {...field} 
-                              data-testid="input-rental-fee"
-                              placeholder={`Auto: PHP ${calculatedRentalFee}`}
+                        <FormLabel>Courts</FormLabel>
+                        <div className="grid grid-cols-3 gap-2">
+                          {COURT_NUMBERS.map((court) => (
+                            <FormField
+                              key={court}
+                              control={form.control}
+                              name="courtNumbers"
+                              render={({ field }) => {
+                                return (
+                                  <FormItem className="flex flex-row items-start space-x-3 space-y-0">
+                                    <FormControl>
+                                      <Checkbox
+                                        checked={field.value?.includes(court)}
+                                        onCheckedChange={(checked) => {
+                                          return checked
+                                            ? field.onChange([...field.value, court])
+                                            : field.onChange(
+                                                field.value?.filter((value) => value !== court)
+                                              );
+                                        }}
+                                        data-testid={`checkbox-court-${court}`}
+                                      />
+                                    </FormControl>
+                                    <FormLabel className="text-sm font-normal">
+                                      {court}
+                                    </FormLabel>
+                                  </FormItem>
+                                );
+                              }}
                             />
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="absolute right-1 top-1 h-6 px-2 text-xs"
-                              onClick={() => field.onChange(calculatedRentalFee.toString())}
-                            >
-                              Auto
-                            </Button>
-                          </div>
-                        </FormControl>
+                          ))}
+                        </div>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                  <FormField
-                    control={form.control}
-                    name="totalEntranceFee"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Total Entrance Fee (Beginners Clinic: 350/player, Private Coaching: 750/player, Open Play: 150/player 7AM-12NN, 250/player 4PM-12MN)</FormLabel>
-                        <FormControl>
-                          <div className="relative">
+
+                  <div className="grid grid-cols-3 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="fromTime"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>From Time</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-from-time">
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {FROM_TIME_SLOTS.map((time) => (
+                                <SelectItem key={time} value={time}>
+                                  {time}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="endTime"
+                      render={({ field }) => {
+                        // Filter end time options based on from time
+                        const fromTimeIndex = FROM_TIME_SLOTS.indexOf(watchedFromTime as any);
+                        const availableEndTimes = fromTimeIndex >= 0 
+                          ? TO_TIME_SLOTS.filter(time => {
+                              const fromMinutes = timeToMinutes(watchedFromTime);
+                              const endMinutes = time === "00:00" ? 24 * 60 : timeToMinutes(time);
+                              return endMinutes > fromMinutes;
+                            })
+                          : TO_TIME_SLOTS;
+                        
+                        return (
+                          <FormItem>
+                            <FormLabel>To Time</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                              <FormControl>
+                                <SelectTrigger data-testid="select-end-time">
+                                  <SelectValue />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {availableEndTimes.map((time) => (
+                                  <SelectItem key={time} value={time}>
+                                    {time === "00:00" ? "00:00 (Midnight)" : time}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        );
+                      }}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="totalHours"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Total Hours <span className="text-xs text-muted-foreground">(Auto-calculated)</span></FormLabel>
+                          <FormControl>
                             <Input 
-                              {...field} 
-                              data-testid="input-entrance-fee"
-                              placeholder={`Auto: PHP ${calculatedEntranceFee}`}
+                              type="number"
+                              {...field}
+                              value={calculatedHours}
+                              readOnly
+                              className="bg-muted"
+                              data-testid="input-total-hours"
                             />
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="absolute right-1 top-1 h-6 px-2 text-xs"
-                              onClick={() => field.onChange(calculatedEntranceFee.toString())}
-                            >
-                              Auto
-                            </Button>
-                          </div>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
                 </div>
 
-                {/* Paddle and Locker Rentals */}
+                {/* Renter Information Section */}
                 <div className="space-y-4">
-                  <h3 className="text-lg font-semibold">Additional Rentals</h3>
+                  <div className="flex items-center gap-2 pb-2 border-b border-border/30">
+                    <div className="w-2 h-2 bg-primary rounded-full"></div>
+                    <h3 className="text-lg font-semibold text-foreground">Renter Information</h3>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="renterName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Renter Name</FormLabel>
+                          <FormControl>
+                            <Input {...field} data-testid="input-renter-name" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="numberOfPlayers"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Number of Players</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              min="1" 
+                              {...field} 
+                              onChange={(e) => field.onChange(parseInt(e.target.value))}
+                              data-testid="input-number-of-players"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="contactNumber"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Contact Number <span className="text-xs text-muted-foreground">(Optional)</span></FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g. +63 9XX XXX XXXX" {...field} data-testid="input-contact-number" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <div></div> {/* Empty div for grid alignment */}
+                  </div>
+                </div>
+
+                {/* Fee Summary Section */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 pb-2 border-b border-border/30">
+                    <div className="w-2 h-2 bg-primary rounded-full"></div>
+                    <h3 className="text-lg font-semibold text-foreground">Fee Summary</h3>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="totalRentalFee"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Total Rental Fee (Court Rental: PHP 400/hour)</FormLabel>
+                          <FormControl>
+                            <div className="relative">
+                              <Input 
+                                {...field} 
+                                data-testid="input-rental-fee"
+                                placeholder={`Auto: PHP ${calculatedRentalFee}`}
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="absolute right-1 top-1 h-6 px-2 text-xs"
+                                onClick={() => field.onChange(calculatedRentalFee.toString())}
+                              >
+                                Auto
+                              </Button>
+                            </div>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="totalEntranceFee"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Total Entrance Fee (Beginners Clinic: 350/player, Private Coaching: 750/player, Open Play: 150/player 7AM-12NN, 250/player 4PM-12MN)</FormLabel>
+                          <FormControl>
+                            <div className="relative">
+                              <Input 
+                                {...field} 
+                                data-testid="input-entrance-fee"
+                                placeholder={`Auto: PHP ${calculatedEntranceFee}`}
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="absolute right-1 top-1 h-6 px-2 text-xs"
+                                onClick={() => field.onChange(calculatedEntranceFee.toString())}
+                              >
+                                Auto
+                              </Button>
+                            </div>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+
+                {/* Equipment Rentals Section */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 pb-2 border-b border-border/30">
+                    <div className="w-2 h-2 bg-primary rounded-full"></div>
+                    <h3 className="text-lg font-semibold text-foreground">Equipment Rentals</h3>
+                  </div>
                   <div className="grid grid-cols-3 gap-4">
                     <FormField
                       control={form.control}
@@ -1224,17 +1267,117 @@ export default function Home() {
                       )}
                     />
                   </div>
+                </div>
+
+                {/* Add-ons Section */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 pb-2 border-b border-border/30">
+                    <div className="w-2 h-2 bg-primary rounded-full"></div>
+                    <h3 className="text-lg font-semibold text-foreground">Add-ons</h3>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-medium text-muted-foreground">T-shirts</h4>
+                      <div className="grid grid-cols-2 gap-2">
+                        <FormField
+                          control={form.control}
+                          name="tshirtQty"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Quantity</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  type="number" 
+                                  min="0" 
+                                  {...field} 
+                                  onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                                  data-testid="input-tshirt-qty"
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="tshirtAmount"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Total Amount (PHP)</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  type="number" 
+                                  min="0" 
+                                  step="0.01"
+                                  {...field} 
+                                  onChange={(e) => field.onChange(e.target.value)}
+                                  data-testid="input-tshirt-amount"
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-medium text-muted-foreground">Balls</h4>
+                      <div className="grid grid-cols-2 gap-2">
+                        <FormField
+                          control={form.control}
+                          name="ballQty"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Quantity</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  type="number" 
+                                  min="0" 
+                                  {...field} 
+                                  onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                                  data-testid="input-ball-qty"
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="ballAmount"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Total Amount (PHP)</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  type="number" 
+                                  min="0" 
+                                  step="0.01"
+                                  {...field} 
+                                  onChange={(e) => field.onChange(e.target.value)}
+                                  data-testid="input-ball-amount"
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </div>
+                  </div>
                   
                   {/* Total Additional Fees Display */}
-                  {(calculatedRegularPaddleFee > 0 || calculatedBrandedPaddleFee > 0 || calculatedLockerFee > 0) && (
+                  {(calculatedRegularPaddleFee > 0 || calculatedBrandedPaddleFee > 0 || calculatedLockerFee > 0 || tshirtTotalAmount > 0 || ballTotalAmount > 0) && (
                     <div className="bg-muted/30 p-4 rounded-lg">
-                      <h4 className="font-medium mb-2">Additional Rental Fees:</h4>
+                      <h4 className="font-medium mb-2">Additional Fees Summary:</h4>
                       <div className="space-y-1 text-sm">
                         {calculatedRegularPaddleFee > 0 && <div>Regular Paddles: PHP {calculatedRegularPaddleFee}</div>}
                         {calculatedBrandedPaddleFee > 0 && <div>Branded Paddles: PHP {calculatedBrandedPaddleFee}</div>}
                         {calculatedLockerFee > 0 && <div>Lockers: PHP {calculatedLockerFee}</div>}
+                        {tshirtTotalAmount > 0 && <div>T-shirts: PHP {tshirtTotalAmount.toFixed(2)}</div>}
+                        {ballTotalAmount > 0 && <div>Balls: PHP {ballTotalAmount.toFixed(2)}</div>}
                         <div className="font-semibold pt-2 border-t border-border/50">
-                          Total Additional: PHP {totalAdditionalFees}
+                          Total Additional: PHP {totalAdditionalFees.toFixed(2)}
                         </div>
                       </div>
                     </div>
@@ -1256,110 +1399,123 @@ export default function Home() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="paymentStatus"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Payment Status</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                {/* Payment Information Section */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 pb-2 border-b border-border/30">
+                    <div className="w-2 h-2 bg-primary rounded-full"></div>
+                    <h3 className="text-lg font-semibold text-foreground">Payment Information</h3>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="paymentStatus"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Payment Status</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-payment-status">
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {PAYMENT_STATUS.map((status) => (
+                                <SelectItem key={status} value={status}>
+                                  {status}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="paymentMethod"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Payment Method</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-payment-method">
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {PAYMENT_METHODS.map((method) => (
+                                <SelectItem key={method} value={method}>
+                                  {method}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="referenceNo"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Reference Number</FormLabel>
                           <FormControl>
-                            <SelectTrigger data-testid="select-payment-status">
-                              <SelectValue />
-                            </SelectTrigger>
+                            <Input {...field} value={field.value || ""} data-testid="input-reference-no" />
                           </FormControl>
-                          <SelectContent>
-                            {PAYMENT_STATUS.map((status) => (
-                              <SelectItem key={status} value={status}>
-                                {status}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="paymentMethod"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Payment Method</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger data-testid="select-payment-method">
-                              <SelectValue />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {PAYMENT_METHODS.map((method) => (
-                              <SelectItem key={method} value={method}>
-                                {method}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="paymentReceivedBy"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Payment Received By</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-payment-received-by">
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {PAYMENT_RECEIVED_BY.map((person) => (
+                                <SelectItem key={person} value={person}>
+                                  {person}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                {/* Additional Notes Section */}
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 pb-2 border-b border-border/30">
+                    <div className="w-2 h-2 bg-primary rounded-full"></div>
+                    <h3 className="text-lg font-semibold text-foreground">Additional Notes</h3>
+                  </div>
                   <FormField
                     control={form.control}
-                    name="referenceNo"
+                    name="notes"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Reference Number</FormLabel>
+                        <FormLabel>Notes (Optional)</FormLabel>
                         <FormControl>
-                          <Input {...field} value={field.value || ""} data-testid="input-reference-no" />
+                          <Textarea {...field} value={field.value || ""} data-testid="textarea-notes" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                  <FormField
-                    control={form.control}
-                    name="paymentReceivedBy"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Payment Received By</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger data-testid="select-payment-received-by">
-                              <SelectValue />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {PAYMENT_RECEIVED_BY.map((person) => (
-                              <SelectItem key={person} value={person}>
-                                {person}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
                 </div>
-
-                <FormField
-                  control={form.control}
-                  name="notes"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Notes (Optional)</FormLabel>
-                      <FormControl>
-                        <Textarea {...field} value={field.value || ""} data-testid="textarea-notes" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
 
                 <DialogFooter>
                   <Button 
