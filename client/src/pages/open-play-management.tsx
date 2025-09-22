@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 
@@ -29,6 +30,7 @@ function OpenPlayManagementContent() {
   const [isAddPlayerDialogOpen, setIsAddPlayerDialogOpen] = useState(false);
   const [isEditPlayerDialogOpen, setIsEditPlayerDialogOpen] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<OpenPlayPlayer | null>(null);
+  const [activeTab, setActiveTab] = useState("details");
 
   // Fetch all bookings
   const { data: allBookings = [], isLoading } = useQuery<Booking[]>({
@@ -314,6 +316,20 @@ function OpenPlayManagementContent() {
           </Link>
         </Button>
       </div>
+
+      {/* Main Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="details" data-testid="tab-details-participants">
+            Details & Participants
+          </TabsTrigger>
+          <TabsTrigger value="queue" data-testid="tab-queue-management">
+            Queue Management
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Details & Participants Tab */}
+        <TabsContent value="details" className="space-y-6">{/* moved existing content here */}
 
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -1206,6 +1222,164 @@ function OpenPlayManagementContent() {
           </Form>
         </DialogContent>
       </Dialog>
+        </TabsContent>
+
+        {/* Queue Management Tab */}
+        <TabsContent value="queue" className="space-y-6">
+          <QueueManagementInterface />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+// Queue Management Interface Component
+function QueueManagementInterface() {
+  const { toast } = useToast();
+
+  // For demo purposes, let's use mock data
+  // In real implementation, this would come from the actual players query
+  const mockPlayers = {
+    Ready: [
+      { id: "1", playerName: "Anna Marie Paredes", status: "Ready", opFee: "200.00" },
+      { id: "2", playerName: "John Smith", status: "Ready", opFee: "180.00" },
+    ],
+    Resting: [
+      { id: "3", playerName: "Mike Johnson", status: "Resting", opFee: "150.00" },
+    ],
+    Waitlist: [
+      { id: "4", playerName: "Sarah Wilson", status: "Waitlist", opFee: "175.00" },
+      { id: "5", playerName: "Tom Brown", status: "Waitlist", opFee: "200.00" },
+    ],
+    "End-Game": [
+      { id: "6", playerName: "Lisa Davis", status: "End-Game", opFee: "160.00" },
+    ]
+  };
+
+  const courts = ["Court 1", "Court 2", "Court 3"];
+
+  return (
+    <div className="space-y-6">
+      {/* Queue Management Header */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between">
+            <span>Queue Management</span>
+            <Button variant="outline" size="sm">
+              Show All Courts
+            </Button>
+          </CardTitle>
+          <CardDescription>
+            Manage player queues and assign players to courts via drag and drop
+          </CardDescription>
+        </CardHeader>
+      </Card>
+
+      {/* Main Queue Interface */}
+      <div className="grid grid-cols-12 gap-6">
+        {/* Left Side - Player Queues */}
+        <div className="col-span-8">
+          <Tabs defaultValue="Ready" className="w-full">
+            <TabsList className="grid w-full grid-cols-4">
+              {PLAYER_STATUS_OPTIONS.map((status) => (
+                <TabsTrigger key={status} value={status} className="relative">
+                  {status} ({mockPlayers[status as keyof typeof mockPlayers]?.length || 0})
+                </TabsTrigger>
+              ))}
+            </TabsList>
+
+            {PLAYER_STATUS_OPTIONS.map((status) => (
+              <TabsContent key={status} value={status} className="space-y-4">
+                <div className="space-y-2">
+                  {/* Search */}
+                  <div className="flex items-center space-x-2 mb-4">
+                    <Input
+                      placeholder="Search by name, email..."
+                      className="max-w-sm"
+                    />
+                  </div>
+
+                  {/* Player List */}
+                  <div className="space-y-2">
+                    {(mockPlayers[status as keyof typeof mockPlayers] || []).map((player) => (
+                      <Card key={player.id} className="p-4 hover-elevate cursor-grab">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-3">
+                            <div className="w-8 h-8 bg-primary/20 rounded-full flex items-center justify-center">
+                              <Users className="h-4 w-4 text-primary" />
+                            </div>
+                            <div>
+                              <p className="font-medium">{player.playerName}</p>
+                              <p className="text-sm text-muted-foreground">
+                                OP Fee: ₱{player.opFee}
+                              </p>
+                            </div>
+                          </div>
+                          <Badge variant="outline">
+                            {status}
+                          </Badge>
+                        </div>
+                      </Card>
+                    ))}
+                    {(mockPlayers[status as keyof typeof mockPlayers] || []).length === 0 && (
+                      <div className="text-center py-8 text-muted-foreground">
+                        No players in {status} status
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </TabsContent>
+            ))}
+          </Tabs>
+        </div>
+
+        {/* Right Side - Courts */}
+        <div className="col-span-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Courts</CardTitle>
+              <CardDescription>Drag players here to assign them to courts</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {courts.map((court, index) => (
+                <Card key={court} className="border-2 border-dashed border-muted-foreground/25 p-6">
+                  <div className="text-center">
+                    <h3 className="font-bold text-lg mb-2">{court}</h3>
+                    {index === 0 ? (
+                      <div className="space-y-2">
+                        <Badge className="bg-blue-100 text-blue-800">Scheduled</Badge>
+                        <p className="text-sm">ID: 1</p>
+                        <div className="grid grid-cols-2 gap-2 mt-3">
+                          <div className="text-center p-2 bg-orange-50 rounded">
+                            <p className="text-xs font-medium">Team A</p>
+                            <p className="text-xs">Intermediate</p>
+                          </div>
+                          <div className="text-center p-2 bg-orange-50 rounded">
+                            <p className="text-xs font-medium">Team B</p>
+                            <p className="text-xs">Intermediate</p>
+                          </div>
+                        </div>
+                        <div className="flex justify-between mt-3">
+                          <Button size="sm" variant="outline">Clear Players</Button>
+                          <Button size="sm" variant="outline">Auto Match</Button>
+                        </div>
+                        <div className="flex justify-center space-x-2 mt-2">
+                          <Button size="sm">Show on Screen</Button>
+                          <Button size="sm" variant="outline">START GAME</Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="py-8">
+                        <p className="text-muted-foreground">Drop players here</p>
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }
