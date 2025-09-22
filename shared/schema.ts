@@ -50,6 +50,8 @@ export const openPlayPlayers = pgTable("open_play_players", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   bookingId: varchar("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
   playerName: text("player_name").notNull(),
+  level: text("level").notNull().default("Intermediate"), // Player skill level for queue balancing
+  gamesPlayed: integer("games_played").notNull().default(0), // Track games played in this session
   opFee: decimal("op_fee", { precision: 10, scale: 2 }).notNull(),
   equipmentFee: decimal("equipment_fee", { precision: 10, scale: 2 }).notNull().default("0"), // Legacy field
   regularPaddleFee: decimal("regular_paddle_fee", { precision: 10, scale: 2 }).notNull().default("0"),
@@ -156,6 +158,8 @@ const baseInsertOpenPlayPlayerSchema = createInsertSchema(openPlayPlayers).omit(
 }).extend({
   bookingId: z.string().min(1, "Booking ID is required"),
   playerName: z.string().min(1, "Player name is required"),
+  level: z.enum(["Beginner", "Intermediate", "Advanced"]).optional().default("Intermediate"),
+  gamesPlayed: z.number().min(0, "Games played must be 0 or more").optional().default(0),
   opFee: z.string().min(1, "OP fee is required"),
   equipmentFee: z.string().optional().default("0"), // Legacy field
   regularPaddleFee: z.string().optional().default("0"),
@@ -227,6 +231,9 @@ export const BOOKED_IN_OPTIONS = ["Reclub", "WalkIn"] as const;
 
 // Player status options for Open Play queue management
 export const PLAYER_STATUS_OPTIONS = ["Ready", "Resting", "Waitlist", "End-Game"] as const;
+
+// Player level options for skill balancing in Global Queue v2
+export const PLAYER_LEVELS = ["Beginner", "Intermediate", "Advanced"] as const;
 
 // Time slots for "From Time" (7AM to 11PM)
 export const FROM_TIME_SLOTS = [
