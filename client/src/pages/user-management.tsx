@@ -2,12 +2,32 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Plus, Pencil, RotateCcw, Ban, Trash2, Home } from "lucide-react";
+import { Plus, Pencil, RotateCcw, Ban, Trash2, Home, Eye, EyeOff } from "lucide-react";
 import { Link } from "wouter";
+import { z } from "zod";
 
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { insertUserSchema, updateUserSchema, resetPasswordSchema, USER_ROLES, USER_STATUS } from "@shared/schema";
 import type { User, InsertUser, UpdateUser, ResetPassword } from "@shared/schema";
+
+// Enhanced schema for add user form with password confirmation
+const addUserSchema = insertUserSchema.extend({
+  confirmPassword: z.string().min(6, "Password confirmation must be at least 6 characters"),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords don't match",
+  path: ["confirmPassword"],
+});
+
+// Enhanced schema for reset password with confirmation
+const resetPasswordWithConfirmationSchema = resetPasswordSchema.extend({
+  confirmPassword: z.string().min(6, "Password confirmation must be at least 6 characters"),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: "Passwords don't match",
+  path: ["confirmPassword"],
+});
+
+type AddUserFormData = z.infer<typeof addUserSchema>;
+type ResetPasswordWithConfirmation = z.infer<typeof resetPasswordWithConfirmationSchema>;
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
 import { Button } from "@/components/ui/button";
@@ -27,6 +47,10 @@ function UserManagementContent() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isResetPasswordDialogOpen, setIsResetPasswordDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [showResetConfirmPassword, setShowResetConfirmPassword] = useState(false);
 
   // Fetch users
   const { data: users = [], isLoading, error } = useQuery<User[]>({
@@ -34,12 +58,13 @@ function UserManagementContent() {
   });
 
   // Add user form
-  const addForm = useForm<InsertUser>({
-    resolver: zodResolver(insertUserSchema),
+  const addForm = useForm<AddUserFormData>({
+    resolver: zodResolver(addUserSchema),
     defaultValues: {
       name: "",
       username: "",
       password: "",
+      confirmPassword: "",
       role: "System Admin",
       status: "active",
     },
@@ -57,16 +82,21 @@ function UserManagementContent() {
   });
 
   // Reset password form
-  const resetPasswordForm = useForm<ResetPassword>({
-    resolver: zodResolver(resetPasswordSchema),
+  const resetPasswordForm = useForm<ResetPasswordWithConfirmation>({
+    resolver: zodResolver(resetPasswordWithConfirmationSchema),
     defaultValues: {
       password: "",
+      confirmPassword: "",
     },
   });
 
   // Mutations
   const createUserMutation = useMutation({
-    mutationFn: (data: InsertUser) => apiRequest("POST", "/api/users", data),
+    mutationFn: (data: AddUserFormData) => {
+      // Remove confirmPassword before sending to API
+      const { confirmPassword, ...userData } = data;
+      return apiRequest("POST", "/api/users", userData);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       setIsAddDialogOpen(false);
@@ -108,8 +138,11 @@ function UserManagementContent() {
   });
 
   const resetPasswordMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: ResetPassword }) => 
-      apiRequest("PUT", `/api/users/${id}/reset-password`, data),
+    mutationFn: ({ id, data }: { id: string; data: ResetPasswordWithConfirmation }) => {
+      // Remove confirmPassword before sending to API
+      const { confirmPassword, ...resetData } = data;
+      return apiRequest("PUT", `/api/users/${id}/reset-password`, resetData);
+    },
     onSuccess: () => {
       setIsResetPasswordDialogOpen(false);
       setSelectedUser(null);
@@ -164,7 +197,7 @@ function UserManagementContent() {
     },
   });
 
-  const onAddUser = (data: InsertUser) => {
+  const onAddUser = (data: AddUserFormData) => {
     createUserMutation.mutate(data);
   };
 
@@ -187,11 +220,13 @@ function UserManagementContent() {
 
   const onResetPassword = (user: User) => {
     setSelectedUser(user);
-    resetPasswordForm.reset({ password: "" });
+    resetPasswordForm.reset({ password: "", confirmPassword: "" });
+    setShowResetPassword(false);
+    setShowResetConfirmPassword(false);
     setIsResetPasswordDialogOpen(true);
   };
 
-  const onResetPasswordSubmit = (data: ResetPassword) => {
+  const onResetPasswordSubmit = (data: ResetPasswordWithConfirmation) => {
     if (selectedUser) {
       resetPasswordMutation.mutate({ id: selectedUser.id, data });
     }
@@ -306,7 +341,62 @@ function UserManagementContent() {
                     <FormItem>
                       <FormLabel>Password</FormLabel>
                       <FormControl>
-                        <Input type="password" placeholder="Enter password" data-testid="input-password" {...field} />
+                        <div className="relative">
+                          <Input 
+                            type={showPassword ? "text" : "password"} 
+                            placeholder="Enter password" 
+                            data-testid="input-password" 
+                            {...field} 
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                            onClick={() => setShowPassword(!showPassword)}
+                            data-testid="button-toggle-password"
+                          >
+                            {showPassword ? (
+                              <EyeOff className="h-4 w-4" />
+                            ) : (
+                              <Eye className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={addForm.control}
+                  name="confirmPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Confirm Password</FormLabel>
+                      <FormControl>
+                        <div className="relative">
+                          <Input 
+                            type={showConfirmPassword ? "text" : "password"} 
+                            placeholder="Confirm password" 
+                            data-testid="input-confirm-password" 
+                            {...field} 
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                            data-testid="button-toggle-confirm-password"
+                          >
+                            {showConfirmPassword ? (
+                              <EyeOff className="h-4 w-4" />
+                            ) : (
+                              <Eye className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -606,12 +696,62 @@ function UserManagementContent() {
                   <FormItem>
                     <FormLabel>New Password</FormLabel>
                     <FormControl>
-                      <Input 
-                        type="password" 
-                        placeholder="Enter new password" 
-                        data-testid="input-new-password" 
-                        {...field} 
-                      />
+                      <div className="relative">
+                        <Input 
+                          type={showResetPassword ? "text" : "password"} 
+                          placeholder="Enter new password" 
+                          data-testid="input-new-password" 
+                          {...field} 
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                          onClick={() => setShowResetPassword(!showResetPassword)}
+                          data-testid="button-toggle-reset-password"
+                        >
+                          {showResetPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </div>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={resetPasswordForm.control}
+                name="confirmPassword"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Confirm New Password</FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <Input 
+                          type={showResetConfirmPassword ? "text" : "password"} 
+                          placeholder="Confirm new password" 
+                          data-testid="input-reset-confirm-password" 
+                          {...field} 
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                          onClick={() => setShowResetConfirmPassword(!showResetConfirmPassword)}
+                          data-testid="button-toggle-reset-confirm-password"
+                        >
+                          {showResetConfirmPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </div>
                     </FormControl>
                     <FormMessage />
                   </FormItem>
