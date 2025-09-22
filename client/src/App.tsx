@@ -112,6 +112,7 @@ function Router() {
               <Switch>
                 <Route path="/" component={Home} />
                 <Route path="/users" component={UserManagement} />
+                <Route path="/open-play/:id" component={OpenPlayDetails} />
                 <Route path="/open-play" component={OpenPlayManagement} />
                 <Route component={NotFound} />
               </Switch>
