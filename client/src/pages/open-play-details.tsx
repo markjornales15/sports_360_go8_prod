@@ -1192,6 +1192,208 @@ function OpenPlayDetailsContent() {
   );
 }
 
+// Court Assignment Interface Component
+function CourtAssignmentInterface({ courts }: { courts: string[] }) {
+  const [courtAssignments, setCourtAssignments] = useState<{[key: string]: any[]}>({});
+  const [dragOver, setDragOver] = useState<string | null>(null);
+  const [playerInput, setPlayerInput] = useState<{[key: string]: string}>({});
+
+  const handleDragOver = (e: React.DragEvent, courtName: string) => {
+    e.preventDefault();
+    setDragOver(courtName);
+  };
+
+  const handleDragLeave = () => {
+    setDragOver(null);
+  };
+
+  const handleDrop = (e: React.DragEvent, courtName: string) => {
+    e.preventDefault();
+    setDragOver(null);
+    
+    try {
+      const playerData = JSON.parse(e.dataTransfer.getData("text/plain"));
+      
+      // Add player to court assignment
+      setCourtAssignments(prev => ({
+        ...prev,
+        [courtName]: [...(prev[courtName] || []), playerData]
+      }));
+    } catch (error) {
+      console.error("Failed to parse dropped player data:", error);
+    }
+  };
+
+  const handleAddPlayerByText = (courtName: string) => {
+    const playerName = playerInput[courtName]?.trim();
+    if (!playerName) return;
+
+    // Create a mock player object for text input
+    const newPlayer = {
+      id: `manual-${Date.now()}`,
+      name: playerName,
+      opFee: "0.00",
+      status: "Ready"
+    };
+
+    setCourtAssignments(prev => ({
+      ...prev,
+      [courtName]: [...(prev[courtName] || []), newPlayer]
+    }));
+
+    // Clear input
+    setPlayerInput(prev => ({ ...prev, [courtName]: "" }));
+  };
+
+  const handleRemovePlayer = (courtName: string, playerIndex: number) => {
+    setCourtAssignments(prev => ({
+      ...prev,
+      [courtName]: prev[courtName]?.filter((_, index) => index !== playerIndex) || []
+    }));
+  };
+
+  const handleClearCourt = (courtName: string) => {
+    setCourtAssignments(prev => ({
+      ...prev,
+      [courtName]: []
+    }));
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center justify-between">
+          <span>Courts</span>
+          <Button variant="outline" size="sm">
+            Show All Courts
+          </Button>
+        </CardTitle>
+        <CardDescription>
+          Drag players from the ready list or type names directly to assign players to courts
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 gap-4">
+          {courts.map((court, index) => (
+            <Card 
+              key={court} 
+              className={`border-2 border-dashed p-4 transition-colors ${
+                dragOver === court 
+                  ? "border-primary bg-primary/5" 
+                  : "border-muted-foreground/25"
+              }`}
+              onDragOver={(e) => handleDragOver(e, court)}
+              onDragLeave={handleDragLeave}
+              onDrop={(e) => handleDrop(e, court)}
+              data-testid={`court-${index + 1}`}
+            >
+              <div className="space-y-3">
+                {/* Court Header */}
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-lg">{court}</h3>
+                  <Badge variant="outline">ID: {index + 1}</Badge>
+                </div>
+
+                {/* Court Players */}
+                <div className="min-h-[120px] space-y-2">
+                  {courtAssignments[court]?.length > 0 ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      {courtAssignments[court]?.map((player, playerIndex) => (
+                        <Card 
+                          key={`${player.id}-${playerIndex}`} 
+                          className="p-3 bg-orange-50 border-orange-200"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="text-sm font-medium">{player.name}</p>
+                              <p className="text-xs text-muted-foreground">
+                                ₱{player.opFee}
+                              </p>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleRemovePlayer(court, playerIndex)}
+                              className="h-6 w-6 p-0"
+                              data-testid={`remove-player-${court}-${playerIndex}`}
+                            >
+                              ×
+                            </Button>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-center h-20 text-muted-foreground text-sm">
+                      Drop players here or type names below
+                    </div>
+                  )}
+                </div>
+
+                {/* Text Input for Direct Assignment */}
+                <div className="flex space-x-2">
+                  <Input
+                    placeholder="Type player name..."
+                    value={playerInput[court] || ""}
+                    onChange={(e) => setPlayerInput(prev => ({ 
+                      ...prev, 
+                      [court]: e.target.value 
+                    }))}
+                    onKeyPress={(e) => {
+                      if (e.key === "Enter") {
+                        handleAddPlayerByText(court);
+                      }
+                    }}
+                    className="text-sm"
+                    data-testid={`input-player-${court}`}
+                  />
+                  <Button 
+                    size="sm" 
+                    onClick={() => handleAddPlayerByText(court)}
+                    data-testid={`button-add-player-${court}`}
+                  >
+                    Add
+                  </Button>
+                </div>
+
+                {/* Court Management Buttons */}
+                <div className="flex justify-between items-center pt-2 border-t">
+                  <div className="flex space-x-2">
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => handleClearCourt(court)}
+                      data-testid={`button-clear-${court}`}
+                    >
+                      Clear Players
+                    </Button>
+                    <Button size="sm" variant="outline">
+                      Auto Match
+                    </Button>
+                  </div>
+                  <div className="flex space-x-2">
+                    <Button size="sm" variant="default">
+                      Show on Screen
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      className="bg-green-50 text-green-700 hover:bg-green-100"
+                      data-testid={`button-start-game-${court}`}
+                    >
+                      START GAME
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 // Queue Management Interface Component
 function QueueManagementInterface({ players }: { players: OpenPlayPlayer[] }) {
   const { toast } = useToast();
@@ -1223,14 +1425,14 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayer[] }) {
         </CardHeader>
       </Card>
 
-      {/* Main Queue Interface - Updated to be wider */}
+      {/* Main Queue Interface - Narrower left side, wider courts */}
       <div className="grid grid-cols-12 gap-6">
-        {/* Left Side - Player Queues (wider) */}
-        <div className="col-span-7">
+        {/* Left Side - Player Queues (narrower and more compact) */}
+        <div className="col-span-4">
           <Tabs defaultValue="Ready" className="w-full">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-4 text-xs">
               {PLAYER_STATUS_OPTIONS.map((status) => (
-                <TabsTrigger key={status} value={status} className="relative">
+                <TabsTrigger key={status} value={status} className="relative text-xs">
                   {status} ({playersByStatus[status as keyof typeof playersByStatus]?.length || 0})
                 </TabsTrigger>
               ))}
@@ -1242,36 +1444,44 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayer[] }) {
                   {/* Search */}
                   <div className="flex items-center space-x-2 mb-4">
                     <Input
-                      placeholder="Search by name, email..."
-                      className="max-w-sm"
+                      placeholder="Search by name..."
+                      className="text-sm h-8"
                     />
                   </div>
 
-                  {/* Player List */}
-                  <div className="space-y-2">
+                  {/* Player List - More compact */}
+                  <div className="space-y-1 max-h-96 overflow-y-auto">
                     {(playersByStatus[status as keyof typeof playersByStatus] || []).map((player) => (
-                      <Card key={player.id} className="p-4 hover-elevate cursor-grab">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-3">
-                            <div className="w-8 h-8 bg-primary/20 rounded-full flex items-center justify-center">
-                              <Users className="h-4 w-4 text-primary" />
-                            </div>
-                            <div>
-                              <p className="font-medium">{player.playerName}</p>
-                              <p className="text-sm text-muted-foreground">
-                                OP Fee: ₱{player.opFee}
-                              </p>
-                            </div>
+                      <Card 
+                        key={player.id} 
+                        className="p-3 hover-elevate cursor-grab border-l-4 border-l-green-500"
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData("text/plain", JSON.stringify({
+                            id: player.id,
+                            name: player.playerName,
+                            opFee: player.opFee,
+                            status: player.status
+                          }));
+                        }}
+                        data-testid={`draggable-player-${player.id}`}
+                      >
+                        <div className="flex items-center space-x-2">
+                          <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
+                            <Users className="h-3 w-3 text-green-600" />
                           </div>
-                          <Badge variant="outline">
-                            {status}
-                          </Badge>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-sm truncate">{player.playerName}</p>
+                            <p className="text-xs text-muted-foreground">
+                              ₱{player.opFee}
+                            </p>
+                          </div>
                         </div>
                       </Card>
                     ))}
                     {(playersByStatus[status as keyof typeof playersByStatus] || []).length === 0 && (
-                      <div className="text-center py-8 text-muted-foreground">
-                        No players in {status} status
+                      <div className="text-center py-6 text-muted-foreground text-sm">
+                        No players in {status}
                       </div>
                     )}
                   </div>
@@ -1281,53 +1491,9 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayer[] }) {
           </Tabs>
         </div>
 
-        {/* Right Side - Courts (updated layout for 3 courts per row) */}
-        <div className="col-span-5">
-          <Card>
-            <CardHeader>
-              <CardTitle>Courts</CardTitle>
-              <CardDescription>Drag players here to assign them to courts</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 gap-4">
-                {courts.map((court, index) => (
-                  <Card key={court} className="border-2 border-dashed border-muted-foreground/25 p-4">
-                    <div className="text-center">
-                      <h3 className="font-bold text-lg mb-2">{court}</h3>
-                      {index === 0 ? (
-                        <div className="space-y-2">
-                          <Badge className="bg-blue-100 text-blue-800">Scheduled</Badge>
-                          <p className="text-sm">ID: 1</p>
-                          <div className="grid grid-cols-2 gap-2 mt-3">
-                            <div className="text-center p-2 bg-orange-50 rounded">
-                              <p className="text-xs font-medium">Team A</p>
-                              <p className="text-xs">Intermediate</p>
-                            </div>
-                            <div className="text-center p-2 bg-orange-50 rounded">
-                              <p className="text-xs font-medium">Team B</p>
-                              <p className="text-xs">Intermediate</p>
-                            </div>
-                          </div>
-                          <div className="flex justify-between mt-3">
-                            <Button size="sm" variant="outline">Clear Players</Button>
-                            <Button size="sm" variant="outline">Auto Match</Button>
-                          </div>
-                          <div className="flex justify-center space-x-2 mt-2">
-                            <Button size="sm">Show on Screen</Button>
-                            <Button size="sm" variant="outline">START GAME</Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="py-6">
-                          <p className="text-muted-foreground">Drop players here</p>
-                        </div>
-                      )}
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
+        {/* Right Side - Courts (much wider for better visibility) */}
+        <div className="col-span-8">
+          <CourtAssignmentInterface courts={courts} />
         </div>
       </div>
     </div>
