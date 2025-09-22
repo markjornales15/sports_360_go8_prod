@@ -374,7 +374,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Add audit trail information for creation
       const dataWithAudit = {
         ...validatedData,
-        createdBy: (req as any).user.username,
+        createdBy: (req as any).session.user.username,
       };
       
       const player = await storage.createOpenPlayPlayer(dataWithAudit);
@@ -392,7 +392,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Add audit trail information for updates
       const updateDataWithAudit = {
         ...validatedData,
-        lastUpdatedBy: (req as any).user.username,
+        lastUpdatedBy: (req as any).session.user.username,
         updatedDate: new Date(),
       };
       

@@ -179,6 +179,7 @@ export default function Home() {
       endTime: "09:00",
       totalHours: 1,
       renterName: "",
+      contactNumber: "",
       numberOfPlayers: 2,
       totalRentalFee: "400",
       totalEntranceFee: "100",
@@ -1060,6 +1061,23 @@ export default function Home() {
                       </FormItem>
                     )}
                   />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="contactNumber"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Contact Number <span className="text-xs text-muted-foreground">(Optional)</span></FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g. +63 9XX XXX XXXX" {...field} data-testid="input-contact-number" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div></div> {/* Empty div for grid alignment */}
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">

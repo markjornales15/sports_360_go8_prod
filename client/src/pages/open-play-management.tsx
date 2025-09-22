@@ -76,12 +76,8 @@ function OpenPlayManagementContent() {
 
   // Mutations
   const createPlayerMutation = useMutation({
-    mutationFn: (data: InsertOpenPlayPlayer) => {
-      console.log("API request starting with data:", data);
-      return apiRequest("POST", "/api/open-play-players", data);
-    },
-    onSuccess: (result) => {
-      console.log("Player creation successful:", result);
+    mutationFn: (data: InsertOpenPlayPlayer) => apiRequest("POST", "/api/open-play-players", data),
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", selectedBooking?.id] });
       setIsAddPlayerDialogOpen(false);
       addPlayerForm.reset();
@@ -91,7 +87,6 @@ function OpenPlayManagementContent() {
       });
     },
     onError: (error: any) => {
-      console.error("Player creation failed:", error);
       toast({
         title: "Error",
         description: error.message || "Failed to add player",
@@ -147,7 +142,6 @@ function OpenPlayManagementContent() {
 
   const handleAddPlayer = () => {
     if (selectedBooking) {
-      console.log("Opening add player dialog for booking:", selectedBooking.id);
       addPlayerForm.reset({
         bookingId: selectedBooking.id,
         playerName: "",
@@ -180,19 +174,15 @@ function OpenPlayManagementContent() {
   };
 
   const onAddPlayer = (data: InsertOpenPlayPlayer) => {
-    console.log("onAddPlayer called with data:", data);
     // Calculate total amount paid from OP fee and equipment fee
     const opFee = parseFloat(data.opFee) || 0;
     const equipmentFee = parseFloat(data.equipmentFee) || 0;
     const totalAmountPaid = (opFee + equipmentFee).toFixed(2);
     
-    const playerData = {
+    createPlayerMutation.mutate({
       ...data,
       totalAmountPaid,
-    };
-    console.log("Sending player data to API:", playerData);
-    
-    createPlayerMutation.mutate(playerData);
+    });
   };
 
   const onEditPlayer = (data: InsertOpenPlayPlayer) => {
