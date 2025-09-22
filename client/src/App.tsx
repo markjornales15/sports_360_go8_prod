@@ -12,6 +12,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import Home from "@/pages/home";
 import UserManagement from "@/pages/user-management";
 import OpenPlayManagement from "@/pages/open-play-management";
+import OpenPlayDetails from "@/pages/open-play-details";
 import Login from "@/pages/login";
 import NotFound from "@/pages/not-found";
 
@@ -55,6 +56,7 @@ function AuthenticatedRoutes() {
               <Switch>
                 <Route path="/" component={Home} />
                 <Route path="/users" component={UserManagement} />
+                <Route path="/open-play/:id" component={OpenPlayDetails} />
                 <Route path="/open-play" component={OpenPlayManagement} />
                 {/* Fallback to 404 for authenticated users */}
                 <Route component={NotFound} />

@@ -1,0 +1,1343 @@
+import { useState } from "react";
+import { useParams, useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { Calendar, Users, ArrowLeft } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { Booking, OpenPlayPlayer, InsertOpenPlayPlayer } from "@shared/schema";
+import { 
+  insertOpenPlayPlayerSchema, 
+  PLAYER_STATUS_OPTIONS,
+  PAYMENT_METHODS,
+  BOOKED_IN_OPTIONS
+} from "@shared/schema";
+import { format } from "date-fns";
+
+function OpenPlayDetailsContent() {
+  const { toast } = useToast();
+  const params = useParams();
+  const [, setLocation] = useLocation();
+  const bookingId = params.id;
+  
+  const [isAddPlayerDialogOpen, setIsAddPlayerDialogOpen] = useState(false);
+  const [isEditPlayerDialogOpen, setIsEditPlayerDialogOpen] = useState(false);
+  const [selectedPlayer, setSelectedPlayer] = useState<OpenPlayPlayer | null>(null);
+
+  // Fetch the specific booking
+  const { data: booking, isLoading: isLoadingBooking } = useQuery<Booking>({
+    queryKey: ["/api/bookings", bookingId],
+    enabled: !!bookingId,
+  });
+
+  // Fetch players for this booking
+  const { data: players = [], isLoading: isLoadingPlayers } = useQuery<OpenPlayPlayer[]>({
+    queryKey: ["/api/open-play-players/booking", bookingId],
+    enabled: !!bookingId,
+  });
+
+  // Add player form
+  const addPlayerForm = useForm<InsertOpenPlayPlayer>({
+    resolver: zodResolver(insertOpenPlayPlayerSchema),
+    defaultValues: {
+      bookingId: bookingId || "",
+      playerName: "",
+      opFee: "",
+      equipmentFee: "0", // Legacy field, kept for compatibility
+      regularPaddleFee: "0",
+      brandedPaddleFee: "0",
+      lockerFee: "0",
+      tshirtQty: 0,
+      tshirtAmount: "0.00",
+      ballQty: 0,
+      ballAmount: "0.00",
+      totalAmountPaid: "0",
+      paymentMethod: "Cash",
+      referenceNo: "",
+      datePaid: new Date().toISOString().split('T')[0],
+      bookedIn: "Reclub",
+      status: "Ready",
+    },
+  });
+
+  // Edit player form
+  const editPlayerForm = useForm<InsertOpenPlayPlayer>({
+    resolver: zodResolver(insertOpenPlayPlayerSchema),
+    defaultValues: {
+      bookingId: "",
+      playerName: "",
+      opFee: "",
+      equipmentFee: "0",
+      regularPaddleFee: "0",
+      brandedPaddleFee: "0",
+      lockerFee: "0",
+      tshirtQty: 0,
+      tshirtAmount: "0.00",
+      ballQty: 0,
+      ballAmount: "0.00",
+      totalAmountPaid: "0",
+      paymentMethod: "Cash",
+      referenceNo: "",
+      datePaid: new Date().toISOString().split('T')[0],
+      bookedIn: "Reclub",
+      status: "Ready",
+    },
+  });
+
+  // Add Player mutation
+  const addPlayerMutation = useMutation({
+    mutationFn: async (data: InsertOpenPlayPlayer) => {
+      const response = await apiRequest("POST", "/api/open-play-players", data);
+      return response;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
+      setIsAddPlayerDialogOpen(false);
+      addPlayerForm.reset();
+      toast({
+        title: "Success",
+        description: "Player added successfully.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to add player.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Update Player mutation
+  const updatePlayerMutation = useMutation({
+    mutationFn: async (data: InsertOpenPlayPlayer & { id: string }) => {
+      const response = await apiRequest("PUT", `/api/open-play-players/${data.id}`, data);
+      return response;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
+      setIsEditPlayerDialogOpen(false);
+      setSelectedPlayer(null);
+      toast({
+        title: "Success",
+        description: "Player updated successfully.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update player.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Delete Player mutation
+  const deletePlayerMutation = useMutation({
+    mutationFn: async (playerId: string) => {
+      const response = await apiRequest("DELETE", `/api/open-play-players/${playerId}`);
+      return response;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
+      toast({
+        title: "Success",
+        description: "Player deleted successfully.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete player.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Get status badge color
+  const getStatusBadgeColor = (status: string) => {
+    switch (status) {
+      case "Ready":
+        return "bg-green-100 text-green-800 hover:bg-green-200";
+      case "Resting":
+        return "bg-blue-100 text-blue-800 hover:bg-blue-200";
+      case "Waitlist":
+        return "bg-yellow-100 text-yellow-800 hover:bg-yellow-200";
+      case "End-Game":
+        return "bg-red-100 text-red-800 hover:bg-red-200";
+      default:
+        return "bg-gray-100 text-gray-800 hover:bg-gray-200";
+    }
+  };
+
+  const handleAddPlayer = () => {
+    setIsAddPlayerDialogOpen(true);
+    addPlayerForm.setValue("bookingId", bookingId || "");
+  };
+
+  const handleEditPlayer = (player: OpenPlayPlayer) => {
+    setSelectedPlayer(player);
+    
+    // Set form values with proper status
+    editPlayerForm.reset({
+      bookingId: player.bookingId,
+      playerName: player.playerName,
+      opFee: player.opFee,
+      equipmentFee: player.equipmentFee,
+      regularPaddleFee: player.regularPaddleFee || "0",
+      brandedPaddleFee: player.brandedPaddleFee || "0",
+      lockerFee: player.lockerFee || "0",
+      tshirtQty: player.tshirtQty || 0,
+      tshirtAmount: player.tshirtAmount || "0.00",
+      ballQty: player.ballQty || 0,
+      ballAmount: player.ballAmount || "0.00",
+      totalAmountPaid: player.totalAmountPaid,
+      paymentMethod: player.paymentMethod,
+      referenceNo: player.referenceNo || "",
+      datePaid: player.datePaid,
+      bookedIn: player.bookedIn,
+      status: player.status as "Ready" | "Resting" | "Waitlist" | "End-Game",
+    });
+    
+    setIsEditPlayerDialogOpen(true);
+  };
+
+  const onSubmitAddPlayer = addPlayerForm.handleSubmit((data) => {
+    addPlayerMutation.mutate(data);
+  });
+
+  const onSubmitEditPlayer = editPlayerForm.handleSubmit((data) => {
+    if (selectedPlayer) {
+      updatePlayerMutation.mutate({ ...data, id: selectedPlayer.id });
+    }
+  });
+
+  // Calculate auto-totals for add player form
+  const calculateAddPlayerTotal = () => {
+    const form = addPlayerForm.watch();
+    const opFee = parseFloat(form.opFee || "0");
+    const equipmentFee = parseFloat(form.equipmentFee || "0");
+    const regularPaddleFee = parseFloat(form.regularPaddleFee || "0");
+    const brandedPaddleFee = parseFloat(form.brandedPaddleFee || "0");
+    const lockerFee = parseFloat(form.lockerFee || "0");
+    const tshirtAmount = parseFloat(form.tshirtAmount || "0");
+    const ballAmount = parseFloat(form.ballAmount || "0");
+    
+    const total = opFee + equipmentFee + regularPaddleFee + brandedPaddleFee + lockerFee + tshirtAmount + ballAmount;
+    addPlayerForm.setValue("totalAmountPaid", total.toFixed(2));
+  };
+
+  // Calculate auto-totals for edit player form
+  const calculateEditPlayerTotal = () => {
+    const form = editPlayerForm.watch();
+    const opFee = parseFloat(form.opFee || "0");
+    const equipmentFee = parseFloat(form.equipmentFee || "0");
+    const regularPaddleFee = parseFloat(form.regularPaddleFee || "0");
+    const brandedPaddleFee = parseFloat(form.brandedPaddleFee || "0");
+    const lockerFee = parseFloat(form.lockerFee || "0");
+    const tshirtAmount = parseFloat(form.tshirtAmount || "0");
+    const ballAmount = parseFloat(form.ballAmount || "0");
+    
+    const total = opFee + equipmentFee + regularPaddleFee + brandedPaddleFee + lockerFee + tshirtAmount + ballAmount;
+    editPlayerForm.setValue("totalAmountPaid", total.toFixed(2));
+  };
+
+  if (isLoadingBooking || !booking) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading booking details...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header with Back Button and Booking Details */}
+      <div className="flex items-center space-x-4">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setLocation("/open-play")}
+          className="flex items-center space-x-2"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to Open Play Management</span>
+        </Button>
+      </div>
+
+      {/* Booking Info Header */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center space-x-2">
+            <Calendar className="h-5 w-5 text-primary" />
+            <span>Open Play Session Details</span>
+          </CardTitle>
+          <CardDescription>
+            {format(new Date(booking.date), "PPP")} • {booking.fromTime}-{booking.endTime} • {booking.courtNumbers.join(", ")} • {booking.renterName}
+          </CardDescription>
+        </CardHeader>
+      </Card>
+
+      {/* Main Tabs */}
+      <Tabs defaultValue="details" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="details" data-testid="tab-details-participants">
+            Details & Participants
+          </TabsTrigger>
+          <TabsTrigger value="queue" data-testid="tab-queue-management">
+            Queue Management
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Details & Participants Tab */}
+        <TabsContent value="details" className="space-y-6">
+          {/* Statistics Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Players</CardTitle>
+                <Users className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{players.length}</div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Ready Players</CardTitle>
+                <Users className="h-4 w-4 text-green-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-green-600">
+                  {players.filter(p => p.status === "Ready").length}
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">In Queue</CardTitle>
+                <Users className="h-4 w-4 text-yellow-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-yellow-600">
+                  {players.filter(p => p.status === "Waitlist").length}
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Session Revenue</CardTitle>
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">
+                  ₱{players.reduce((sum, player) => sum + parseFloat(player.totalAmountPaid), 0).toFixed(2)}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Players Table */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>Session Participants</CardTitle>
+                <CardDescription>
+                  Manage players for this Open Play session
+                </CardDescription>
+              </div>
+              <Button onClick={handleAddPlayer} data-testid="button-add-player">
+                Add Player
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Player Name</TableHead>
+                    <TableHead>OP Fee</TableHead>
+                    <TableHead>Add-ons</TableHead>
+                    <TableHead>Total Paid</TableHead>
+                    <TableHead>Payment Method</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {isLoadingPlayers ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center">
+                        Loading players...
+                      </TableCell>
+                    </TableRow>
+                  ) : players.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center">
+                        No players found for this session
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    players.map((player) => (
+                      <TableRow key={player.id}>
+                        <TableCell className="font-medium">{player.playerName}</TableCell>
+                        <TableCell>₱{parseFloat(player.opFee).toFixed(2)}</TableCell>
+                        <TableCell>
+                          <div className="text-sm">
+                            {player.tshirtQty > 0 && <div>T-shirt: {player.tshirtQty}</div>}
+                            {player.ballQty > 0 && <div>Balls: {player.ballQty}</div>}
+                            {parseFloat(player.regularPaddleFee) > 0 && <div>Regular Paddle</div>}
+                            {parseFloat(player.brandedPaddleFee) > 0 && <div>Branded Paddle</div>}
+                            {parseFloat(player.lockerFee) > 0 && <div>Locker</div>}
+                          </div>
+                        </TableCell>
+                        <TableCell>₱{parseFloat(player.totalAmountPaid).toFixed(2)}</TableCell>
+                        <TableCell>{player.paymentMethod}</TableCell>
+                        <TableCell>
+                          <Badge className={getStatusBadgeColor(player.status)}>
+                            {player.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center space-x-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleEditPlayer(player)}
+                              data-testid={`button-edit-player-${player.id}`}
+                            >
+                              Edit
+                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  data-testid={`button-delete-player-${player.id}`}
+                                >
+                                  Delete
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This action cannot be undone. This will permanently delete the player "{player.playerName}" from this Open Play session.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction 
+                                    onClick={() => deletePlayerMutation.mutate(player.id)}
+                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                  >
+                                    Delete Player
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* Add Player Dialog */}
+          <Dialog open={isAddPlayerDialogOpen} onOpenChange={setIsAddPlayerDialogOpen}>
+            <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Add New Player to Session</DialogTitle>
+              </DialogHeader>
+              <Form {...addPlayerForm}>
+                <form onSubmit={onSubmitAddPlayer} className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="playerName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Player Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Enter player name" {...field} data-testid="input-add-player-name" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="opFee"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>OP Fee</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              placeholder="0.00" 
+                              {...field}
+                              onChange={(e) => {
+                                field.onChange(e);
+                                setTimeout(calculateAddPlayerTotal, 0);
+                              }}
+                              data-testid="input-add-op-fee"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="regularPaddleFee"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Regular Paddle Fee</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              placeholder="0.00" 
+                              {...field}
+                              onChange={(e) => {
+                                field.onChange(e);
+                                setTimeout(calculateAddPlayerTotal, 0);
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="brandedPaddleFee"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Branded Paddle Fee</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              placeholder="0.00" 
+                              {...field}
+                              onChange={(e) => {
+                                field.onChange(e);
+                                setTimeout(calculateAddPlayerTotal, 0);
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="lockerFee"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Locker Fee</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              placeholder="0.00" 
+                              {...field}
+                              onChange={(e) => {
+                                field.onChange(e);
+                                setTimeout(calculateAddPlayerTotal, 0);
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="tshirtQty"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>T-shirt Quantity</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              min="0" 
+                              placeholder="0" 
+                              {...field}
+                              onChange={(e) => {
+                                const qty = parseInt(e.target.value) || 0;
+                                field.onChange(qty);
+                                addPlayerForm.setValue("tshirtAmount", (qty * 300).toFixed(2));
+                                setTimeout(calculateAddPlayerTotal, 0);
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="tshirtAmount"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>T-shirt Amount (₱300 each)</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              placeholder="0.00" 
+                              {...field}
+                              readOnly
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="ballQty"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Ball Quantity</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              min="0" 
+                              placeholder="0" 
+                              {...field}
+                              onChange={(e) => {
+                                const qty = parseInt(e.target.value) || 0;
+                                field.onChange(qty);
+                                addPlayerForm.setValue("ballAmount", (qty * 150).toFixed(2));
+                                setTimeout(calculateAddPlayerTotal, 0);
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="ballAmount"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Ball Amount (₱150 each)</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              placeholder="0.00" 
+                              {...field}
+                              readOnly
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="totalAmountPaid"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Total Amount Paid</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              placeholder="0.00" 
+                              {...field}
+                              readOnly
+                              className="bg-muted"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="paymentMethod"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Payment Method</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select payment method" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {PAYMENT_METHODS.map((method) => (
+                                <SelectItem key={method} value={method}>
+                                  {method}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="referenceNo"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Reference No.</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Reference number (if applicable)" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="datePaid"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Date Paid</FormLabel>
+                          <FormControl>
+                            <Input type="date" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="bookedIn"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Booked In</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select booked in option" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {BOOKED_IN_OPTIONS.map((option) => (
+                                <SelectItem key={option} value={option}>
+                                  {option}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="status"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Player Status</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select player status" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {PLAYER_STATUS_OPTIONS.map((status) => (
+                                <SelectItem key={status} value={status}>
+                                  {status}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <div className="flex justify-end space-x-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setIsAddPlayerDialogOpen(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="submit" disabled={addPlayerMutation.isPending} data-testid="button-submit-add-player">
+                      {addPlayerMutation.isPending ? "Adding..." : "Add Player"}
+                    </Button>
+                  </div>
+                </form>
+              </Form>
+            </DialogContent>
+          </Dialog>
+
+          {/* Edit Player Dialog */}
+          <Dialog open={isEditPlayerDialogOpen} onOpenChange={setIsEditPlayerDialogOpen}>
+            <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Edit Player</DialogTitle>
+              </DialogHeader>
+              <Form {...editPlayerForm}>
+                <form onSubmit={onSubmitEditPlayer} className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="playerName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Player Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Enter player name" {...field} data-testid="input-edit-player-name" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="opFee"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>OP Fee</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              placeholder="0.00" 
+                              {...field}
+                              onChange={(e) => {
+                                field.onChange(e);
+                                setTimeout(calculateEditPlayerTotal, 0);
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="regularPaddleFee"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Regular Paddle Fee</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              placeholder="0.00" 
+                              {...field}
+                              onChange={(e) => {
+                                field.onChange(e);
+                                setTimeout(calculateEditPlayerTotal, 0);
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="brandedPaddleFee"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Branded Paddle Fee</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              placeholder="0.00" 
+                              {...field}
+                              onChange={(e) => {
+                                field.onChange(e);
+                                setTimeout(calculateEditPlayerTotal, 0);
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="lockerFee"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Locker Fee</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              placeholder="0.00" 
+                              {...field}
+                              onChange={(e) => {
+                                field.onChange(e);
+                                setTimeout(calculateEditPlayerTotal, 0);
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="tshirtQty"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>T-shirt Quantity</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              min="0" 
+                              placeholder="0" 
+                              {...field}
+                              onChange={(e) => {
+                                const qty = parseInt(e.target.value) || 0;
+                                field.onChange(qty);
+                                editPlayerForm.setValue("tshirtAmount", (qty * 300).toFixed(2));
+                                setTimeout(calculateEditPlayerTotal, 0);
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="tshirtAmount"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>T-shirt Amount (₱300 each)</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              placeholder="0.00" 
+                              {...field}
+                              readOnly
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="ballQty"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Ball Quantity</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              min="0" 
+                              placeholder="0" 
+                              {...field}
+                              onChange={(e) => {
+                                const qty = parseInt(e.target.value) || 0;
+                                field.onChange(qty);
+                                editPlayerForm.setValue("ballAmount", (qty * 150).toFixed(2));
+                                setTimeout(calculateEditPlayerTotal, 0);
+                              }}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="ballAmount"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Ball Amount (₱150 each)</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              placeholder="0.00" 
+                              {...field}
+                              readOnly
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="totalAmountPaid"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Total Amount Paid</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              step="0.01" 
+                              placeholder="0.00" 
+                              {...field}
+                              readOnly
+                              className="bg-muted"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="paymentMethod"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Payment Method</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select payment method" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {PAYMENT_METHODS.map((method) => (
+                                <SelectItem key={method} value={method}>
+                                  {method}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="referenceNo"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Reference No.</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Reference number (if applicable)" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="datePaid"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Date Paid</FormLabel>
+                          <FormControl>
+                            <Input type="date" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="status"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Player Status</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select player status" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {PLAYER_STATUS_OPTIONS.map((status) => (
+                                <SelectItem key={status} value={status}>
+                                  {status}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="bookedIn"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Booked In</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select booked in option" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {BOOKED_IN_OPTIONS.map((option) => (
+                                <SelectItem key={option} value={option}>
+                                  {option}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <div className="flex justify-end space-x-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setIsEditPlayerDialogOpen(false)}
+                      data-testid="button-cancel-edit-player"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={updatePlayerMutation.isPending}
+                      data-testid="button-save-edit-player"
+                    >
+                      {updatePlayerMutation.isPending ? "Updating..." : "Update Player"}
+                    </Button>
+                  </div>
+                </form>
+              </Form>
+            </DialogContent>
+          </Dialog>
+        </TabsContent>
+
+        {/* Queue Management Tab */}
+        <TabsContent value="queue" className="space-y-6">
+          <QueueManagementInterface players={players} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+// Queue Management Interface Component
+function QueueManagementInterface({ players }: { players: OpenPlayPlayer[] }) {
+  const { toast } = useToast();
+
+  // Group players by status
+  const playersByStatus = {
+    Ready: players.filter(p => p.status === "Ready"),
+    Resting: players.filter(p => p.status === "Resting"),
+    Waitlist: players.filter(p => p.status === "Waitlist"),
+    "End-Game": players.filter(p => p.status === "End-Game")
+  };
+
+  const courts = ["Court 1", "Court 2", "Court 3"];
+
+  return (
+    <div className="space-y-6">
+      {/* Queue Management Header */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between">
+            <span>Queue Management</span>
+            <Button variant="outline" size="sm">
+              Show All Courts
+            </Button>
+          </CardTitle>
+          <CardDescription>
+            Manage player queues and assign players to courts via drag and drop
+          </CardDescription>
+        </CardHeader>
+      </Card>
+
+      {/* Main Queue Interface - Updated to be wider */}
+      <div className="grid grid-cols-12 gap-6">
+        {/* Left Side - Player Queues (wider) */}
+        <div className="col-span-7">
+          <Tabs defaultValue="Ready" className="w-full">
+            <TabsList className="grid w-full grid-cols-4">
+              {PLAYER_STATUS_OPTIONS.map((status) => (
+                <TabsTrigger key={status} value={status} className="relative">
+                  {status} ({playersByStatus[status as keyof typeof playersByStatus]?.length || 0})
+                </TabsTrigger>
+              ))}
+            </TabsList>
+
+            {PLAYER_STATUS_OPTIONS.map((status) => (
+              <TabsContent key={status} value={status} className="space-y-4">
+                <div className="space-y-2">
+                  {/* Search */}
+                  <div className="flex items-center space-x-2 mb-4">
+                    <Input
+                      placeholder="Search by name, email..."
+                      className="max-w-sm"
+                    />
+                  </div>
+
+                  {/* Player List */}
+                  <div className="space-y-2">
+                    {(playersByStatus[status as keyof typeof playersByStatus] || []).map((player) => (
+                      <Card key={player.id} className="p-4 hover-elevate cursor-grab">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-3">
+                            <div className="w-8 h-8 bg-primary/20 rounded-full flex items-center justify-center">
+                              <Users className="h-4 w-4 text-primary" />
+                            </div>
+                            <div>
+                              <p className="font-medium">{player.playerName}</p>
+                              <p className="text-sm text-muted-foreground">
+                                OP Fee: ₱{player.opFee}
+                              </p>
+                            </div>
+                          </div>
+                          <Badge variant="outline">
+                            {status}
+                          </Badge>
+                        </div>
+                      </Card>
+                    ))}
+                    {(playersByStatus[status as keyof typeof playersByStatus] || []).length === 0 && (
+                      <div className="text-center py-8 text-muted-foreground">
+                        No players in {status} status
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </TabsContent>
+            ))}
+          </Tabs>
+        </div>
+
+        {/* Right Side - Courts (updated layout for 3 courts per row) */}
+        <div className="col-span-5">
+          <Card>
+            <CardHeader>
+              <CardTitle>Courts</CardTitle>
+              <CardDescription>Drag players here to assign them to courts</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 gap-4">
+                {courts.map((court, index) => (
+                  <Card key={court} className="border-2 border-dashed border-muted-foreground/25 p-4">
+                    <div className="text-center">
+                      <h3 className="font-bold text-lg mb-2">{court}</h3>
+                      {index === 0 ? (
+                        <div className="space-y-2">
+                          <Badge className="bg-blue-100 text-blue-800">Scheduled</Badge>
+                          <p className="text-sm">ID: 1</p>
+                          <div className="grid grid-cols-2 gap-2 mt-3">
+                            <div className="text-center p-2 bg-orange-50 rounded">
+                              <p className="text-xs font-medium">Team A</p>
+                              <p className="text-xs">Intermediate</p>
+                            </div>
+                            <div className="text-center p-2 bg-orange-50 rounded">
+                              <p className="text-xs font-medium">Team B</p>
+                              <p className="text-xs">Intermediate</p>
+                            </div>
+                          </div>
+                          <div className="flex justify-between mt-3">
+                            <Button size="sm" variant="outline">Clear Players</Button>
+                            <Button size="sm" variant="outline">Auto Match</Button>
+                          </div>
+                          <div className="flex justify-center space-x-2 mt-2">
+                            <Button size="sm">Show on Screen</Button>
+                            <Button size="sm" variant="outline">START GAME</Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="py-6">
+                          <p className="text-muted-foreground">Drop players here</p>
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function OpenPlayDetails() {
+  return (
+    <ProtectedRoute>
+      <OpenPlayDetailsContent />
+    </ProtectedRoute>
+  );
+}
