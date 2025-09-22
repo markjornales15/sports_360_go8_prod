@@ -52,6 +52,8 @@ export const openPlayPlayers = pgTable("open_play_players", {
   playerName: text("player_name").notNull(),
   level: text("level").notNull().default("Intermediate"), // Player skill level for queue balancing
   gamesPlayed: integer("games_played").notNull().default(0), // Track games played in this session
+  courtAssignment: text("court_assignment"), // Track which court player is assigned to (Court 1, Court 2, etc.)
+  queuePosition: integer("queue_position"), // Track original position in queue for restoration
   opFee: decimal("op_fee", { precision: 10, scale: 2 }).notNull(),
   equipmentFee: decimal("equipment_fee", { precision: 10, scale: 2 }).notNull().default("0"), // Legacy field
   regularPaddleFee: decimal("regular_paddle_fee", { precision: 10, scale: 2 }).notNull().default("0"),
@@ -160,6 +162,8 @@ const baseInsertOpenPlayPlayerSchema = createInsertSchema(openPlayPlayers).omit(
   playerName: z.string().min(1, "Player name is required"),
   level: z.enum(["Beginner", "Intermediate", "Advanced"]).optional().default("Intermediate"),
   gamesPlayed: z.number().min(0, "Games played must be 0 or more").optional().default(0),
+  courtAssignment: z.string().optional(), // Court assignment (Court 1, Court 2, etc.)
+  queuePosition: z.number().min(0, "Queue position must be 0 or more").optional(), // Original queue position
   opFee: z.string().min(1, "OP fee is required"),
   equipmentFee: z.string().optional().default("0"), // Legacy field
   regularPaddleFee: z.string().optional().default("0"),
@@ -234,6 +238,9 @@ export const PLAYER_STATUS_OPTIONS = ["Ready", "Picked", "In-Game", "Resting", "
 
 // Player level options for skill balancing in Global Queue v2
 export const PLAYER_LEVELS = ["Beginner", "Intermediate", "Advanced"] as const;
+
+// Court assignment options for queue management
+export const COURT_ASSIGNMENTS = ["Court 1", "Court 2", "Court 3", "Court 4"] as const;
 
 // Time slots for "From Time" (7AM to 11PM)
 export const FROM_TIME_SLOTS = [

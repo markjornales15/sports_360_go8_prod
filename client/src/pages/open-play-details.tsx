@@ -1337,13 +1337,17 @@ function OpenPlayDetailsContent() {
             // Court names array for the interface
             const courts = ["Court 1", "Court 2", "Court 3", "Court 4"];
             
-            // Auto Match handler
+            // Auto Match handler - Court-specific assignment
             const handleAutoMatch = async (courtName: string) => {
               try {
-                // Get available Ready players (not already Picked or In-Game)
+                console.log(`Auto Match for ${courtName} - checking available players...`);
+                
+                // Get available Ready players (not already assigned to any court)
                 const availablePlayers = playersByStatus.Ready.filter(p => 
-                  !players.some(ap => ap.id === p.id && (ap.status === "Picked" || ap.status === "In-Game"))
+                  !p.courtAssignment // Only players not assigned to any court
                 );
+                
+                console.log(`Available players for ${courtName}:`, availablePlayers.map(p => p.playerName));
                 
                 if (availablePlayers.length < 2) {
                   toast({
@@ -1368,12 +1372,27 @@ function OpenPlayDetailsContent() {
                 // Select up to 4 players for the court (with fair rotation)
                 const selectedPlayers = sortedPlayers.slice(0, 4);
                 
-                // Update all selected players to "Picked" status
+                console.log(`Selected players for ${courtName}:`, selectedPlayers.map(p => p.playerName));
+                
+                // Update all selected players to "Picked" status and assign to court
                 await Promise.all(
-                  selectedPlayers.map(player => 
-                    handlePlayerStatusUpdate(player.id, "Picked")
-                  )
+                  selectedPlayers.map(async (player, index) => {
+                    const updateData = {
+                      status: "Picked",
+                      courtAssignment: courtName,
+                      queuePosition: playersByStatus.Ready.findIndex(p => p.id === player.id) // Save original position
+                    };
+                    
+                    console.log(`Updating player ${player.playerName} for ${courtName}:`, updateData);
+                    
+                    const response = await apiRequest("PUT", `/api/open-play-players/${player.id}`, updateData);
+                    console.log(`Update response for ${player.playerName}:`, response);
+                  })
                 );
+                
+                // Force cache invalidation to refresh UI
+                await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] });
+                await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
                 
                 toast({
                   title: "Auto Match Success",
@@ -1381,7 +1400,7 @@ function OpenPlayDetailsContent() {
                 });
                 
               } catch (error) {
-                console.error('Auto Match Error:', error);
+                console.error(`Auto Match Error for ${courtName}:`, error);
                 toast({
                   title: "Auto Match Error",
                   description: "Failed to process auto match. Please try again.",
@@ -1390,35 +1409,53 @@ function OpenPlayDetailsContent() {
               }
             };
             
-            // Start Game handler
+            // Start Game handler - Court-specific
             const handleStartGame = async (courtName: string) => {
               try {
-                // Get picked players for this court
-                const pickedPlayers = players.filter(p => p.status === "Picked");
+                console.log(`Start Game for ${courtName} - finding picked players...`);
                 
-                if (pickedPlayers.length === 0) {
+                // Get picked players for THIS specific court only
+                const pickedPlayersForCourt = players.filter(p => 
+                  p.status === "Picked" && p.courtAssignment === courtName
+                );
+                
+                console.log(`Picked players for ${courtName}:`, pickedPlayersForCourt.map(p => p.playerName));
+                
+                if (pickedPlayersForCourt.length === 0) {
                   toast({
                     title: "Start Game Failed",
-                    description: "No picked players found for this court.",
+                    description: `No picked players found for ${courtName}.`,
                     variant: "destructive",
                   });
                   return;
                 }
                 
-                // Update picked players to "In-Game" status
+                // Update picked players to "In-Game" status for this court only
                 await Promise.all(
-                  pickedPlayers.slice(0, 4).map(player => 
-                    handlePlayerStatusUpdate(player.id, "In-Game")
-                  )
+                  pickedPlayersForCourt.map(async (player) => {
+                    const updateData = {
+                      status: "In-Game"
+                      // Keep courtAssignment unchanged
+                    };
+                    
+                    console.log(`Starting game for player ${player.playerName} on ${courtName}`);
+                    
+                    const response = await apiRequest("PUT", `/api/open-play-players/${player.id}`, updateData);
+                    console.log(`Start game response for ${player.playerName}:`, response);
+                  })
                 );
+                
+                // Force cache invalidation to refresh UI
+                await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] });
+                await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
                 
                 toast({
                   title: "Game Started",
-                  description: `Game started on ${courtName}.`,
+                  description: `Game started on ${courtName} with ${pickedPlayersForCourt.length} players.`,
                 });
                 
               } catch (error) {
-                console.error('Start Game Error:', error);
+                console.error(`Start Game Error for ${courtName}:`, error);
                 toast({
                   title: "Start Game Error",
                   description: "Failed to start game. Please try again.",
@@ -1427,39 +1464,45 @@ function OpenPlayDetailsContent() {
               }
             };
             
-            // End Game handler  
+            // End Game handler - Court-specific with queue position restoration
             const handleEndGame = async (courtName: string) => {
               try {
-                // Get in-game players for this court
-                const inGamePlayers = players.filter(p => p.status === "In-Game");
+                console.log(`End Game for ${courtName} - finding in-game players...`);
                 
-                if (inGamePlayers.length === 0) {
+                // Get in-game players for THIS specific court only
+                const inGamePlayersForCourt = players.filter(p => 
+                  p.status === "In-Game" && p.courtAssignment === courtName
+                );
+                
+                console.log(`In-game players for ${courtName}:`, inGamePlayersForCourt.map(p => p.playerName));
+                
+                if (inGamePlayersForCourt.length === 0) {
                   toast({
                     title: "End Game Failed",
-                    description: "No in-game players found for this court.",
+                    description: `No in-game players found for ${courtName}.`,
                     variant: "destructive",
                   });
                   return;
                 }
                 
-                // Update in-game players back to "Ready" status and increment gamesPlayed
-                // Use simpler approach with separate API calls
+                // Update in-game players back to "Ready" status, increment gamesPlayed, and clear court assignment
                 await Promise.all(
-                  inGamePlayers.slice(0, 4).map(async (player) => {
+                  inGamePlayersForCourt.map(async (player) => {
                     try {
-                      console.log(`Updating player ${player.playerName} (${player.id}): current games=${player.gamesPlayed}, incrementing to ${(player.gamesPlayed || 0) + 1}`);
+                      console.log(`Ending game for player ${player.playerName} on ${courtName}: current games=${player.gamesPlayed}, incrementing to ${(player.gamesPlayed || 0) + 1}`);
                       
-                      // First, increment games played using a targeted update
-                      const incrementData = {
+                      // Update player: increment games, return to Ready, clear court assignment
+                      const updateData = {
                         gamesPlayed: (player.gamesPlayed || 0) + 1,
                         status: "Ready"
+                        // Omit courtAssignment and queuePosition to clear them
                       };
                       
-                      const response = await apiRequest("PUT", `/api/open-play-players/${player.id}`, incrementData);
-                      console.log(`Update response for ${player.playerName}:`, response);
+                      const response = await apiRequest("PUT", `/api/open-play-players/${player.id}`, updateData);
+                      console.log(`End game response for ${player.playerName}:`, response);
                       
                     } catch (error) {
-                      console.error(`Failed to update player ${player.playerName} (${player.id}):`, error);
+                      console.error(`Failed to end game for player ${player.playerName} (${player.id}):`, error);
                       // Fallback to status-only update
                       await handlePlayerStatusUpdate(player.id, "Ready");
                     }
@@ -1473,11 +1516,11 @@ function OpenPlayDetailsContent() {
                 
                 toast({
                   title: "Game Ended",
-                  description: `Game ended on ${courtName}. Players returned to ready list.`,
+                  description: `Game ended on ${courtName}. ${inGamePlayersForCourt.length} players returned to ready list.`,
                 });
                 
               } catch (error) {
-                console.error('End Game Error:', error);
+                console.error(`End Game Error for ${courtName}:`, error);
                 toast({
                   title: "End Game Error",
                   description: "Failed to end game. Please try again.",
@@ -1569,47 +1612,57 @@ function OpenPlayDetailsContent() {
                           >
                             Auto Match
                           </Button>
-                          {/* Show START GAME or END GAME based on player status */}
-                          {playersByStatus.Picked.length > 0 ? (
-                            <Button 
-                              size="sm" 
-                              variant="default"
-                              className="text-xs bg-green-600 hover:bg-green-700"
-                              onClick={() => handleStartGame(court)}
-                              data-testid={`button-start-game-${court.toLowerCase().replace(' ', '-')}`}
-                            >
-                              START GAME
-                            </Button>
-                          ) : playersByStatus["In-Game"].length > 0 ? (
-                            <Button 
-                              size="sm" 
-                              variant="destructive"
-                              className="text-xs"
-                              onClick={() => handleEndGame(court)}
-                              data-testid={`button-end-game-${court.toLowerCase().replace(' ', '-')}`}
-                            >
-                              END GAME
-                            </Button>
-                          ) : (
-                            <Button 
-                              size="sm" 
-                              variant="secondary"
-                              className="text-xs"
-                              disabled
-                              data-testid={`button-start-game-${court.toLowerCase().replace(' ', '-')}`}
-                            >
-                              START GAME
-                            </Button>
-                          )}
+                          {/* Show START GAME or END GAME based on court-specific player status */}
+                          {(() => {
+                            const pickedOnThisCourt = players.filter(p => p.status === "Picked" && p.courtAssignment === court);
+                            const inGameOnThisCourt = players.filter(p => p.status === "In-Game" && p.courtAssignment === court);
+                            
+                            if (pickedOnThisCourt.length > 0) {
+                              return (
+                                <Button 
+                                  size="sm" 
+                                  variant="default"
+                                  className="text-xs bg-green-600 hover:bg-green-700"
+                                  onClick={() => handleStartGame(court)}
+                                  data-testid={`button-start-game-${court.toLowerCase().replace(' ', '-')}`}
+                                >
+                                  START GAME
+                                </Button>
+                              );
+                            } else if (inGameOnThisCourt.length > 0) {
+                              return (
+                                <Button 
+                                  size="sm" 
+                                  variant="destructive"
+                                  className="text-xs"
+                                  onClick={() => handleEndGame(court)}
+                                  data-testid={`button-end-game-${court.toLowerCase().replace(' ', '-')}`}
+                                >
+                                  END GAME
+                                </Button>
+                              );
+                            } else {
+                              return (
+                                <Button 
+                                  size="sm" 
+                                  variant="secondary"
+                                  className="text-xs"
+                                  disabled
+                                  data-testid={`button-start-game-${court.toLowerCase().replace(' ', '-')}`}
+                                >
+                                  START GAME
+                                </Button>
+                              );
+                            }
+                          })()}
                         </div>
                       </div>
                       
                       {/* Court Players Area */}
                       <div className="min-h-[120px] bg-muted/50 rounded-lg p-3 space-y-2">
-                        {/* Show picked/in-game players for this court */}
+                        {/* Show picked/in-game players for this court using courtAssignment */}
                         {players
-                          .filter(p => (p.status === "Picked" || p.status === "In-Game") && Math.abs(p.playerName.charCodeAt(0) - court.charCodeAt(6)) % 4 === courts.indexOf(court))
-                          .slice(0, 4)
+                          .filter(p => (p.status === "Picked" || p.status === "In-Game") && p.courtAssignment === court)
                           .map(player => (
                           <div key={player.id} className="flex items-center justify-between bg-background p-2 rounded border">
                             <span className="text-sm">{player.playerName}</span>
@@ -1620,7 +1673,7 @@ function OpenPlayDetailsContent() {
                         ))}
                         
                         {/* Placeholder for empty courts */}
-                        {players.filter(p => (p.status === "Picked" || p.status === "In-Game") && Math.abs(p.playerName.charCodeAt(0) - court.charCodeAt(6)) % 4 === courts.indexOf(court)).length === 0 && (
+                        {players.filter(p => (p.status === "Picked" || p.status === "In-Game") && p.courtAssignment === court).length === 0 && (
                           <div className="text-center text-muted-foreground text-sm py-4">
                             No players assigned
                           </div>
