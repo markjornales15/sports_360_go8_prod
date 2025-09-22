@@ -205,6 +205,30 @@ function OpenPlayDetailsContent() {
     },
   });
 
+  // Status-only update mutation
+  const updatePlayerStatusMutation = useMutation({
+    mutationFn: async ({ playerId, status }: { playerId: string, status: string }) => {
+      const response = await apiRequest("PUT", `/api/open-play-players/${playerId}`, { status });
+      return response;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update player status",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Player status update handler
+  const handlePlayerStatusUpdate = async (playerId: string, newStatus: string) => {
+    await updatePlayerStatusMutation.mutateAsync({ playerId, status: newStatus });
+  };
+
   // Delete Player mutation
   const deletePlayerMutation = useMutation({
     mutationFn: async (playerId: string) => {
@@ -1292,7 +1316,324 @@ function OpenPlayDetailsContent() {
 
         {/* Queue Management Tab */}
         <TabsContent value="queue" className="space-y-6">
-          <QueueManagementInterface players={players} />
+          {/* Calculate player status groups with proper filtering to prevent duplication */}
+          {(() => {
+            const playersByStatus = {
+              Ready: players.filter(p => p.status === "Ready")
+                            .sort((a, b) => {
+                              // Fair rotation: Sort by games played (ascending), then by name for consistency
+                              const gamesA = a.gamesPlayed || 0;
+                              const gamesB = b.gamesPlayed || 0;
+                              if (gamesA !== gamesB) return gamesA - gamesB;
+                              return a.playerName.localeCompare(b.playerName);
+                            }),
+              Resting: players.filter(p => p.status === "Resting"), 
+              Waitlist: players.filter(p => p.status === "Waitlist"),
+              "End-Game": players.filter(p => p.status === "End-Game"),
+              Picked: players.filter(p => p.status === "Picked"),
+              "In-Game": players.filter(p => p.status === "In-Game")
+            };
+            
+            // Court names array for the interface
+            const courts = ["Court 1", "Court 2", "Court 3", "Court 4"];
+            
+            // Auto Match handler
+            const handleAutoMatch = async (courtName: string) => {
+              try {
+                // Get available Ready players (not already Picked or In-Game)
+                const availablePlayers = playersByStatus.Ready.filter(p => 
+                  !players.some(ap => ap.id === p.id && (ap.status === "Picked" || ap.status === "In-Game"))
+                );
+                
+                if (availablePlayers.length < 2) {
+                  toast({
+                    title: "Auto Match Failed",
+                    description: "Not enough ready players available for matching.",
+                    variant: "destructive",
+                  });
+                  return;
+                }
+                
+                // Fair rotation: Select players with least games played first
+                const sortedPlayers = availablePlayers.sort((a, b) => {
+                  // Primary sort: least games played first
+                  const gamesA = a.gamesPlayed || 0;
+                  const gamesB = b.gamesPlayed || 0;
+                  if (gamesA !== gamesB) return gamesA - gamesB;
+                  
+                  // Secondary sort: by player name for consistent ordering
+                  return a.playerName.localeCompare(b.playerName);
+                });
+                
+                // Select up to 4 players for the court (with fair rotation)
+                const selectedPlayers = sortedPlayers.slice(0, 4);
+                
+                // Update all selected players to "Picked" status
+                await Promise.all(
+                  selectedPlayers.map(player => 
+                    handlePlayerStatusUpdate(player.id, "Picked")
+                  )
+                );
+                
+                toast({
+                  title: "Auto Match Success",
+                  description: `${selectedPlayers.length} players assigned to ${courtName}.`,
+                });
+                
+              } catch (error) {
+                console.error('Auto Match Error:', error);
+                toast({
+                  title: "Auto Match Error",
+                  description: "Failed to process auto match. Please try again.",
+                  variant: "destructive",
+                });
+              }
+            };
+            
+            // Start Game handler
+            const handleStartGame = async (courtName: string) => {
+              try {
+                // Get picked players for this court
+                const pickedPlayers = players.filter(p => p.status === "Picked");
+                
+                if (pickedPlayers.length === 0) {
+                  toast({
+                    title: "Start Game Failed",
+                    description: "No picked players found for this court.",
+                    variant: "destructive",
+                  });
+                  return;
+                }
+                
+                // Update picked players to "In-Game" status
+                await Promise.all(
+                  pickedPlayers.slice(0, 4).map(player => 
+                    handlePlayerStatusUpdate(player.id, "In-Game")
+                  )
+                );
+                
+                toast({
+                  title: "Game Started",
+                  description: `Game started on ${courtName}.`,
+                });
+                
+              } catch (error) {
+                console.error('Start Game Error:', error);
+                toast({
+                  title: "Start Game Error",
+                  description: "Failed to start game. Please try again.",
+                  variant: "destructive",
+                });
+              }
+            };
+            
+            // End Game handler  
+            const handleEndGame = async (courtName: string) => {
+              try {
+                // Get in-game players for this court
+                const inGamePlayers = players.filter(p => p.status === "In-Game");
+                
+                if (inGamePlayers.length === 0) {
+                  toast({
+                    title: "End Game Failed",
+                    description: "No in-game players found for this court.",
+                    variant: "destructive",
+                  });
+                  return;
+                }
+                
+                // Update in-game players back to "Ready" status and increment gamesPlayed
+                // Use simpler approach with separate API calls
+                await Promise.all(
+                  inGamePlayers.slice(0, 4).map(async (player) => {
+                    try {
+                      console.log(`Updating player ${player.playerName} (${player.id}): current games=${player.gamesPlayed}, incrementing to ${(player.gamesPlayed || 0) + 1}`);
+                      
+                      // First, increment games played using a targeted update
+                      const incrementData = {
+                        gamesPlayed: (player.gamesPlayed || 0) + 1,
+                        status: "Ready"
+                      };
+                      
+                      const response = await apiRequest("PUT", `/api/open-play-players/${player.id}`, incrementData);
+                      console.log(`Update response for ${player.playerName}:`, response);
+                      
+                    } catch (error) {
+                      console.error(`Failed to update player ${player.playerName} (${player.id}):`, error);
+                      // Fallback to status-only update
+                      await handlePlayerStatusUpdate(player.id, "Ready");
+                    }
+                  })
+                );
+                
+                // Force cache invalidation after all updates are complete
+                console.log("Invalidating queries to refresh UI with updated player data...");
+                await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] });
+                await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
+                
+                toast({
+                  title: "Game Ended",
+                  description: `Game ended on ${courtName}. Players returned to ready list.`,
+                });
+                
+              } catch (error) {
+                console.error('End Game Error:', error);
+                toast({
+                  title: "End Game Error",
+                  description: "Failed to end game. Please try again.",
+                  variant: "destructive",
+                });
+              }
+            };
+
+            return (
+          <div className="grid grid-cols-12 gap-6">
+            {/* Left Side - Player Lists */}
+            <div className="col-span-4 space-y-4">
+              <h3 className="font-semibold text-lg mb-4">Queue Management</h3>
+              
+              {/* Player status tabs */}
+              <Tabs defaultValue="Ready" className="w-full">
+                <TabsList className="grid w-full grid-cols-4">
+                  <TabsTrigger value="Ready">Ready</TabsTrigger>
+                  <TabsTrigger value="Resting">Resting</TabsTrigger>
+                  <TabsTrigger value="Waitlist">Waitlist</TabsTrigger>
+                  <TabsTrigger value="End-Game">End-Game</TabsTrigger>
+                </TabsList>
+                
+                {["Ready", "Resting", "Waitlist", "End-Game"].map((status) => (
+                  <TabsContent key={status} value={status} className="mt-4">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <h4 className="font-medium text-sm">{status} ({playersByStatus[status as keyof typeof playersByStatus]?.length || 0})</h4>
+                      </div>
+                      <div className="space-y-2 max-h-80 overflow-y-auto">
+                        {(playersByStatus[status as keyof typeof playersByStatus] || []).map((player: OpenPlayPlayer) => (
+                          <Card 
+                            key={player.id} 
+                            className="p-3 hover-elevate cursor-grab border-l-4 border-l-green-500"
+                            draggable
+                            onDragStart={(e) => {
+                              e.dataTransfer.setData("text/plain", JSON.stringify({
+                                id: player.id,
+                                name: player.playerName,
+                                opFee: player.opFee,
+                                status: player.status
+                              }));
+                            }}
+                            data-testid={`draggable-player-${player.id}`}
+                          >
+                            <div className="flex items-center space-x-2">
+                              <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
+                                <Users className="h-3 w-3 text-green-600" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium text-sm truncate">{player.playerName}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  ₱{player.opFee}
+                                </p>
+                              </div>
+                            </div>
+                          </Card>
+                        ))}
+                        {(playersByStatus[status as keyof typeof playersByStatus] || []).length === 0 && (
+                          <div className="text-center py-6 text-muted-foreground text-sm">
+                            No players in {status}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </TabsContent>
+                ))}
+              </Tabs>
+            </div>
+
+            {/* Right Side - Courts (much wider for better visibility) */}
+            <div className="col-span-8">
+              <div className="space-y-4">
+                <h3 className="font-semibold text-lg mb-4">Court Assignments</h3>
+                
+                {/* Court Grid */}
+                <div className="grid grid-cols-2 gap-4">
+                  {courts.map(court => (
+                    <Card key={court} className="p-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <h4 className="font-medium">{court}</h4>
+                        <div className="flex gap-2">
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            className="text-xs"
+                            onClick={() => handleAutoMatch(court)}
+                            data-testid={`button-auto-match-${court.toLowerCase().replace(' ', '-')}`}
+                          >
+                            Auto Match
+                          </Button>
+                          {/* Show START GAME or END GAME based on player status */}
+                          {playersByStatus.Picked.length > 0 ? (
+                            <Button 
+                              size="sm" 
+                              variant="default"
+                              className="text-xs bg-green-600 hover:bg-green-700"
+                              onClick={() => handleStartGame(court)}
+                              data-testid={`button-start-game-${court.toLowerCase().replace(' ', '-')}`}
+                            >
+                              START GAME
+                            </Button>
+                          ) : playersByStatus["In-Game"].length > 0 ? (
+                            <Button 
+                              size="sm" 
+                              variant="destructive"
+                              className="text-xs"
+                              onClick={() => handleEndGame(court)}
+                              data-testid={`button-end-game-${court.toLowerCase().replace(' ', '-')}`}
+                            >
+                              END GAME
+                            </Button>
+                          ) : (
+                            <Button 
+                              size="sm" 
+                              variant="secondary"
+                              className="text-xs"
+                              disabled
+                              data-testid={`button-start-game-${court.toLowerCase().replace(' ', '-')}`}
+                            >
+                              START GAME
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                      
+                      {/* Court Players Area */}
+                      <div className="min-h-[120px] bg-muted/50 rounded-lg p-3 space-y-2">
+                        {/* Show picked/in-game players for this court */}
+                        {players
+                          .filter(p => (p.status === "Picked" || p.status === "In-Game") && Math.abs(p.playerName.charCodeAt(0) - court.charCodeAt(6)) % 4 === courts.indexOf(court))
+                          .slice(0, 4)
+                          .map(player => (
+                          <div key={player.id} className="flex items-center justify-between bg-background p-2 rounded border">
+                            <span className="text-sm">{player.playerName}</span>
+                            <Badge variant="secondary" className="text-xs">
+                              {player.status}
+                            </Badge>
+                          </div>
+                        ))}
+                        
+                        {/* Placeholder for empty courts */}
+                        {players.filter(p => (p.status === "Picked" || p.status === "In-Game") && Math.abs(p.playerName.charCodeAt(0) - court.charCodeAt(6)) % 4 === courts.indexOf(court)).length === 0 && (
+                          <div className="text-center text-muted-foreground text-sm py-4">
+                            No players assigned
+                          </div>
+                        )}
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+            );
+          })()} 
         </TabsContent>
       </Tabs>
     </div>
@@ -1514,7 +1855,7 @@ function CourtAssignmentInterface({
 }: { 
   courts: string[];
   readyPlayers?: OpenPlayPlayer[];
-  onPlayerStatusUpdate?: (playerId: string, newStatus: string) => void;
+  onPlayerStatusUpdate?: (playerId: string, newStatus: string) => Promise<void>;
 }) {
   const [courtAssignments, setCourtAssignments] = useState<{[key: string]: any[]}>({});
   const [dragOver, setDragOver] = useState<string | null>(null);
@@ -1563,9 +1904,9 @@ function CourtAssignmentInterface({
         [courtName]: [...(prev[courtName] || []), ...selectedPlayers]
       }));
 
-      // Update player statuses to Playing
+      // Update player statuses to Picked
       selectedPlayers.forEach(player => {
-        onPlayerStatusUpdate?.(player.id, 'Playing');
+        onPlayerStatusUpdate?.(player.id, 'Picked');
       });
 
       // Show success message
@@ -1887,20 +2228,6 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayer[] }) {
           </Tabs>
         </div>
 
-        {/* Right Side - Courts (much wider for better visibility) */}
-        <div className="col-span-8">
-          <CourtAssignmentInterface 
-            courts={courts} 
-            readyPlayers={playersByStatus.Ready}
-            onPlayerStatusUpdate={(playerId, newStatus) => {
-              // TODO: Implement actual player status update via API
-              toast({
-                title: "Status Update",
-                description: `Player status would be updated to ${newStatus}`,
-              });
-            }}
-          />
-        </div>
       </div>
     </div>
   );
