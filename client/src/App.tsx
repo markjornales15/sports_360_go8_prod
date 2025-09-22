@@ -3,8 +3,12 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { ThemeProvider } from "@/components/theme-provider";
+import { AppHeader } from "@/components/app-header";
+import { AppSidebar } from "@/components/app-sidebar";
 import Home from "@/pages/home";
 import UserManagement from "@/pages/user-management";
 import OpenPlayManagement from "@/pages/open-play-management";
@@ -29,14 +33,37 @@ function AuthenticatedRoutes() {
     return <Redirect to="/login" />;
   }
 
+  const style = {
+    "--sidebar-width": "16rem",
+    "--sidebar-width-icon": "3rem",
+  };
+
   return (
-    <Switch>
-      <Route path="/" component={Home} />
-      <Route path="/users" component={UserManagement} />
-      <Route path="/open-play" component={OpenPlayManagement} />
-      {/* Fallback to 404 for authenticated users */}
-      <Route component={NotFound} />
-    </Switch>
+    <SidebarProvider style={style as React.CSSProperties}>
+      <div className="flex h-screen w-full bg-background">
+        {/* Sidebar */}
+        <AppSidebar />
+        
+        {/* Main content area */}
+        <div className="flex flex-1 flex-col overflow-hidden">
+          {/* Header */}
+          <AppHeader />
+          
+          {/* Page content */}
+          <main className="flex-1 overflow-auto">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+              <Switch>
+                <Route path="/" component={Home} />
+                <Route path="/users" component={UserManagement} />
+                <Route path="/open-play" component={OpenPlayManagement} />
+                {/* Fallback to 404 for authenticated users */}
+                <Route component={NotFound} />
+              </Switch>
+            </div>
+          </main>
+        </div>
+      </div>
+    </SidebarProvider>
   );
 }
 
@@ -61,25 +88,50 @@ function Router() {
     return <Login />;
   }
 
+  const style = {
+    "--sidebar-width": "16rem",
+    "--sidebar-width-icon": "3rem",
+  };
+
   return (
-    <Switch>
-      <Route path="/" component={Home} />
-      <Route path="/users" component={UserManagement} />
-      <Route path="/open-play" component={OpenPlayManagement} />
-      <Route component={NotFound} />
-    </Switch>
+    <SidebarProvider style={style as React.CSSProperties}>
+      <div className="flex h-screen w-full bg-background">
+        {/* Sidebar */}
+        <AppSidebar />
+        
+        {/* Main content area */}
+        <div className="flex flex-1 flex-col overflow-hidden">
+          {/* Header */}
+          <AppHeader />
+          
+          {/* Page content */}
+          <main className="flex-1 overflow-auto">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+              <Switch>
+                <Route path="/" component={Home} />
+                <Route path="/users" component={UserManagement} />
+                <Route path="/open-play" component={OpenPlayManagement} />
+                <Route component={NotFound} />
+              </Switch>
+            </div>
+          </main>
+        </div>
+      </div>
+    </SidebarProvider>
   );
 }
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <AuthProvider>
-          <Toaster />
-          <Router />
-        </AuthProvider>
-      </TooltipProvider>
+      <ThemeProvider defaultTheme="light" storageKey="court-booking-theme">
+        <TooltipProvider>
+          <AuthProvider>
+            <Toaster />
+            <Router />
+          </AuthProvider>
+        </TooltipProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

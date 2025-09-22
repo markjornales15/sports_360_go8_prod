@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* LIGHT MODE */
+/* LIGHT MODE - Brand Colors Applied */
 :root {
   --button-outline: rgba(0,0,0, .10);
   --badge-outline: rgba(0,0,0, .05);
@@ -14,47 +14,48 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  --background: 0 0% 100%;
+  /* Brand Colors - Primary Orange: #f2851e, Deep Black: #0c0300, Accent Red: #d14125, Pure White: #ffffff */
+  --background: 0 0% 100%; /* Pure White #ffffff */
 
-  --foreground: 0 0% 13%;
+  --foreground: 20 100% 1%; /* Deep Black #0c0300 */
 
   --border: 0 0% 90%;
 
   --card: 0 0% 98%;
 
-  --card-foreground: 0 0% 13%;
+  --card-foreground: 20 100% 1%; /* Deep Black #0c0300 */
 
   --card-border: 0 0% 94%;
 
   --sidebar: 0 0% 96%;
 
-  --sidebar-foreground: 0 0% 13%;
+  --sidebar-foreground: 20 100% 1%; /* Deep Black #0c0300 */
 
   --sidebar-border: 0 0% 92%;
 
-  --sidebar-primary: 22 85% 56%;
+  --sidebar-primary: 22 85% 54%; /* Primary Orange #f2851e */
 
-  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-primary-foreground: 0 0% 100%; /* Pure White */
 
   --sidebar-accent: 0 0% 92%;
 
-  --sidebar-accent-foreground: 0 0% 13%;
+  --sidebar-accent-foreground: 20 100% 1%; /* Deep Black #0c0300 */
 
-  --sidebar-ring: 22 85% 56%;
+  --sidebar-ring: 22 85% 54%; /* Primary Orange #f2851e */
 
   --popover: 0 0% 96%;
 
-  --popover-foreground: 0 0% 13%;
+  --popover-foreground: 20 100% 1%; /* Deep Black #0c0300 */
 
   --popover-border: 0 0% 90%;
 
-  --primary: 22 85% 56%;
+  --primary: 22 85% 54%; /* Primary Orange #f2851e */
 
-  --primary-foreground: 0 0% 100%;
+  --primary-foreground: 0 0% 100%; /* Pure White */
 
   --secondary: 0 0% 94%;
 
-  --secondary-foreground: 0 0% 13%;
+  --secondary-foreground: 20 100% 1%; /* Deep Black #0c0300 */
 
   --muted: 0 0% 96%;
 
@@ -62,14 +63,14 @@
 
   --accent: 0 0% 94%;
 
-  --accent-foreground: 0 0% 13%;
+  --accent-foreground: 20 100% 1%; /* Deep Black #0c0300 */
 
-  --destructive: 0 84% 60%;
+  --destructive: 8 68% 48%; /* Accent Red #d14125 */
 
-  --destructive-foreground: 0 0% 100%;
+  --destructive-foreground: 0 0% 100%; /* Pure White */
 
   --input: 0 0% 80%;
-  --ring: 22 85% 56%;
+  --ring: 22 85% 54%; /* Primary Orange #f2851e */
   --chart-1: 142 69% 58%;
   --chart-2: 45 93% 58%;
   --chart-3: 262 83% 58%;
@@ -132,62 +133,63 @@
   --elevate-1: rgba(255,255,255, .04);
   --elevate-2: rgba(255,255,255, .09);
 
-  --background: 220 13% 9%;
+  /* Dark Mode with Brand Colors - Background is Deep Black #0c0300, text is Pure White */
+  --background: 20 100% 1%; /* Deep Black #0c0300 */
 
-  --foreground: 0 0% 95%;
+  --foreground: 0 0% 100%; /* Pure White #ffffff */
 
-  --border: 220 13% 15%;
+  --border: 20 50% 15%;
 
-  --card: 220 13% 11%;
+  --card: 20 60% 8%;
 
-  --card-foreground: 0 0% 95%;
+  --card-foreground: 0 0% 100%; /* Pure White #ffffff */
 
-  --card-border: 220 13% 17%;
+  --card-border: 20 50% 12%;
 
-  --sidebar: 220 13% 13%;
+  --sidebar: 20 60% 6%;
 
-  --sidebar-foreground: 0 0% 95%;
+  --sidebar-foreground: 0 0% 100%; /* Pure White #ffffff */
 
-  --sidebar-border: 220 13% 19%;
+  --sidebar-border: 20 50% 10%;
 
-  --sidebar-primary: 22 85% 65%;
+  --sidebar-primary: 22 85% 60%; /* Primary Orange (slightly brighter for dark mode) */
 
-  --sidebar-primary-foreground: 0 0% 95%;
+  --sidebar-primary-foreground: 0 0% 100%; /* Pure White */
 
-  --sidebar-accent: 220 13% 17%;
+  --sidebar-accent: 20 40% 12%;
 
-  --sidebar-accent-foreground: 0 0% 95%;
+  --sidebar-accent-foreground: 0 0% 100%; /* Pure White #ffffff */
 
-  --sidebar-ring: 22 85% 65%;
+  --sidebar-ring: 22 85% 60%; /* Primary Orange (slightly brighter for dark mode) */
 
-  --popover: 220 13% 15%;
+  --popover: 20 50% 8%;
 
-  --popover-foreground: 0 0% 95%;
+  --popover-foreground: 0 0% 100%; /* Pure White #ffffff */
 
-  --popover-border: 220 13% 21%;
+  --popover-border: 20 40% 15%;
 
-  --primary: 22 85% 65%;
+  --primary: 22 85% 60%; /* Primary Orange (slightly brighter for dark mode) */
 
-  --primary-foreground: 0 0% 95%;
+  --primary-foreground: 0 0% 100%; /* Pure White */
 
-  --secondary: 220 13% 17%;
+  --secondary: 20 40% 12%;
 
-  --secondary-foreground: 0 0% 95%;
+  --secondary-foreground: 0 0% 100%; /* Pure White #ffffff */
 
-  --muted: 220 13% 15%;
+  --muted: 20 50% 10%;
 
-  --muted-foreground: 0 0% 65%;
+  --muted-foreground: 0 0% 70%;
 
-  --accent: 220 13% 17%;
+  --accent: 20 40% 12%;
 
-  --accent-foreground: 0 0% 95%;
+  --accent-foreground: 0 0% 100%; /* Pure White #ffffff */
 
-  --destructive: 0 84% 60%;
+  --destructive: 8 68% 55%; /* Accent Red (slightly brighter for dark mode) */
 
-  --destructive-foreground: 0 0% 95%;
+  --destructive-foreground: 0 0% 100%; /* Pure White */
 
-  --input: 220 13% 25%;
-  --ring: 22 85% 65%;
+  --input: 20 40% 15%;
+  --ring: 22 85% 60%; /* Primary Orange (slightly brighter for dark mode) */
   --chart-1: 142 69% 68%;
   --chart-2: 45 93% 68%;
   --chart-3: 262 83% 68%;

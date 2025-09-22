@@ -50,8 +50,19 @@ export function ProtectedRoute({
     );
   }
 
-  // Check role-based access
-  if (requiredRole && user.role !== requiredRole) {
+  // Check role-based access with flexible role mapping
+  const hasRequiredRole = () => {
+    if (!requiredRole) return true;
+    
+    // Map flexible role checking - admin role covers System Admin access
+    if (requiredRole === "System Admin") {
+      return user.role === "admin" || user.role === "System Admin";
+    }
+    
+    return user.role === requiredRole;
+  };
+
+  if (requiredRole && !hasRequiredRole()) {
     if (fallback) {
       return <>{fallback}</>;
     }

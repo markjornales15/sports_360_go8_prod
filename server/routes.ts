@@ -83,12 +83,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     next();
   };
 
-  // Middleware to check System Admin role
+  // Middleware to check System Admin role with flexible role mapping
   const requireSystemAdmin = (req: any, res: any, next: any) => {
     const user = req.user || req.session?.user;
-    if (!user || user.role !== "System Admin") {
+    if (!user) {
       return res.status(403).json({ error: "System Admin access required" });
     }
+    
+    // Accept both "admin" and "System Admin" roles for system admin access
+    const isSystemAdmin = user.role === "admin" || user.role === "System Admin";
+    if (!isSystemAdmin) {
+      return res.status(403).json({ error: "System Admin access required" });
+    }
+    
     next();
   };
 
