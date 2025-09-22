@@ -47,10 +47,11 @@ export const openPlayPlayers = pgTable("open_play_players", {
   bookingId: varchar("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
   playerName: text("player_name").notNull(),
   opFee: decimal("op_fee", { precision: 10, scale: 2 }).notNull(),
-  equipmentFee: decimal("equipment_fee", { precision: 10, scale: 2 }).notNull(),
+  equipmentFee: decimal("equipment_fee", { precision: 10, scale: 2 }).notNull().default("0"),
   totalAmountPaid: decimal("total_amount_paid", { precision: 10, scale: 2 }).notNull(),
   paymentMethod: text("payment_method").notNull(),
   datePaid: text("date_paid").notNull(),
+  bookedIn: text("booked_in").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   createdBy: text("created_by"),
   lastUpdatedBy: text("last_updated_by"),
@@ -139,10 +140,11 @@ const baseInsertOpenPlayPlayerSchema = createInsertSchema(openPlayPlayers).omit(
   bookingId: z.string().min(1, "Booking ID is required"),
   playerName: z.string().min(1, "Player name is required"),
   opFee: z.string().min(1, "OP fee is required"),
-  equipmentFee: z.string().min(1, "Equipment fee is required"),
+  equipmentFee: z.string().optional().default("0"),
   totalAmountPaid: z.string().min(1, "Total amount paid is required"),
   paymentMethod: z.string().min(1, "Payment method is required"),
   datePaid: z.string().min(1, "Date paid is required"),
+  bookedIn: z.string().min(1, "Booked in is required"),
 });
 
 export const insertOpenPlayPlayerSchema = baseInsertOpenPlayPlayerSchema;
@@ -193,6 +195,9 @@ export const USER_ROLES = ["System Admin", "Owners"] as const;
 
 // User status options
 export const USER_STATUS = ["active", "suspended"] as const;
+
+// Booked in options
+export const BOOKED_IN_OPTIONS = ["Reclub", "WalkIn"] as const;
 
 // Time slots for "From Time" (7AM to 11PM)
 export const FROM_TIME_SLOTS = [

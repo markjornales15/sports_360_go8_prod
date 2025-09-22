@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -7,7 +7,7 @@ import { Eye, Home, Users, Plus, Pencil, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { insertOpenPlayPlayerSchema, updateOpenPlayPlayerSchema, PAYMENT_METHODS } from "@shared/schema";
+import { insertOpenPlayPlayerSchema, updateOpenPlayPlayerSchema, PAYMENT_METHODS, BOOKED_IN_OPTIONS } from "@shared/schema";
 import type { Booking, OpenPlayPlayer, InsertOpenPlayPlayer } from "@shared/schema";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
@@ -53,12 +53,24 @@ function OpenPlayManagementContent() {
       bookingId: "",
       playerName: "",
       opFee: "",
-      equipmentFee: "",
-      totalAmountPaid: "",
+      equipmentFee: "0",
+      totalAmountPaid: "0",
       paymentMethod: "Cash",
       datePaid: new Date().toISOString().split('T')[0],
+      bookedIn: "Reclub",
     },
   });
+
+  // Auto-calculate total amount paid when fees change
+  const watchedOpFee = addPlayerForm.watch("opFee");
+  const watchedEquipmentFee = addPlayerForm.watch("equipmentFee");
+  
+  useEffect(() => {
+    const opFee = parseFloat(watchedOpFee) || 0;
+    const equipmentFee = parseFloat(watchedEquipmentFee) || 0;
+    const totalAmountPaid = (opFee + equipmentFee).toFixed(2);
+    addPlayerForm.setValue("totalAmountPaid", totalAmountPaid);
+  }, [watchedOpFee, watchedEquipmentFee, addPlayerForm]);
 
   // Edit player form
   const editPlayerForm = useForm<InsertOpenPlayPlayer>({
@@ -67,10 +79,11 @@ function OpenPlayManagementContent() {
       bookingId: "",
       playerName: "",
       opFee: "",
-      equipmentFee: "",
+      equipmentFee: "0",
       totalAmountPaid: "",
       paymentMethod: "Cash",
       datePaid: new Date().toISOString().split('T')[0],
+      bookedIn: "Reclub",
     },
   });
 
@@ -146,10 +159,11 @@ function OpenPlayManagementContent() {
         bookingId: selectedBooking.id,
         playerName: "",
         opFee: "",
-        equipmentFee: "",
-        totalAmountPaid: "",
+        equipmentFee: "0",
+        totalAmountPaid: "0",
         paymentMethod: "Cash",
         datePaid: new Date().toISOString().split('T')[0],
+        bookedIn: "Reclub",
       });
       setIsAddPlayerDialogOpen(true);
     }
@@ -161,10 +175,11 @@ function OpenPlayManagementContent() {
       bookingId: player.bookingId,
       playerName: player.playerName,
       opFee: player.opFee,
-      equipmentFee: player.equipmentFee,
+      equipmentFee: player.equipmentFee || "0",
       totalAmountPaid: player.totalAmountPaid,
       paymentMethod: player.paymentMethod,
       datePaid: player.datePaid,
+      bookedIn: player.bookedIn || "Reclub",
     });
     setIsEditPlayerDialogOpen(true);
   };
@@ -174,15 +189,7 @@ function OpenPlayManagementContent() {
   };
 
   const onAddPlayer = (data: InsertOpenPlayPlayer) => {
-    // Calculate total amount paid from OP fee and equipment fee
-    const opFee = parseFloat(data.opFee) || 0;
-    const equipmentFee = parseFloat(data.equipmentFee) || 0;
-    const totalAmountPaid = (opFee + equipmentFee).toFixed(2);
-    
-    createPlayerMutation.mutate({
-      ...data,
-      totalAmountPaid,
-    });
+    createPlayerMutation.mutate(data);
   };
 
   const onEditPlayer = (data: InsertOpenPlayPlayer) => {
@@ -425,6 +432,7 @@ function OpenPlayManagementContent() {
                       <TableHead>Total Amount Paid</TableHead>
                       <TableHead>Payment Method</TableHead>
                       <TableHead>Date Paid</TableHead>
+                      <TableHead>Booked in</TableHead>
                       <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -448,6 +456,9 @@ function OpenPlayManagementContent() {
                         </TableCell>
                         <TableCell data-testid={`text-player-date-paid-${player.id}`}>
                           {format(new Date(player.datePaid), "MMM dd, yyyy")}
+                        </TableCell>
+                        <TableCell data-testid={`text-player-booked-in-${player.id}`}>
+                          {player.bookedIn || "Reclub"}
                         </TableCell>
                         <TableCell>
                           <div className="flex space-x-2">
@@ -586,6 +597,30 @@ function OpenPlayManagementContent() {
                   </FormItem>
                 )}
               />
+              <FormField
+                control={addPlayerForm.control}
+                name="bookedIn"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Booked in</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-add-booked-in">
+                          <SelectValue placeholder="Select booking type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {BOOKED_IN_OPTIONS.map((option) => (
+                          <SelectItem key={option} value={option}>
+                            {option}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <div className="flex justify-end space-x-2">
                 <Button
                   type="button"
@@ -691,6 +726,30 @@ function OpenPlayManagementContent() {
                     <FormControl>
                       <Input type="date" {...field} data-testid="input-edit-date-paid" />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={editPlayerForm.control}
+                name="bookedIn"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Booked in</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-edit-booked-in">
+                          <SelectValue placeholder="Select booking type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {BOOKED_IN_OPTIONS.map((option) => (
+                          <SelectItem key={option} value={option}>
+                            {option}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
