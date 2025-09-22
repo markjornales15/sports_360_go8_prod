@@ -27,6 +27,7 @@ export interface IStorage {
   checkBookingConflicts(date: string, fromTime: string, endTime: string, courtNumbers: string[], opts?: { excludeId?: string; excludeStatuses?: string[]; ignoreRenterName?: string }): Promise<Booking[]>;
   
   // Open Play Player methods
+  getOpenPlayPlayers(): Promise<OpenPlayPlayer[]>;
   getOpenPlayPlayersByBooking(bookingId: string): Promise<OpenPlayPlayer[]>;
   getOpenPlayPlayer(id: string): Promise<OpenPlayPlayer | undefined>;
   createOpenPlayPlayer(player: InsertOpenPlayPlayer): Promise<OpenPlayPlayer>;
@@ -199,6 +200,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Open Play Player methods
+  async getOpenPlayPlayers(): Promise<OpenPlayPlayer[]> {
+    return await db.select().from(openPlayPlayers);
+  }
+
   async getOpenPlayPlayersByBooking(bookingId: string): Promise<OpenPlayPlayer[]> {
     return await db.select().from(openPlayPlayers).where(eq(openPlayPlayers.bookingId, bookingId));
   }

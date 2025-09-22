@@ -41,10 +41,27 @@ function OpenPlayManagementContent() {
     enabled: !!selectedBooking?.id,
   });
 
+  // Fetch all Open Play players to calculate proper totals
+  const { data: allOpenPlayPlayers = [] } = useQuery<OpenPlayPlayer[]>({
+    queryKey: ["/api/open-play-players"],
+  });
+
   // Filter for Open Play bookings only
   const openPlayBookings = allBookings.filter(booking => 
     booking.rentalType === "Open Play" && booking.status !== "cancelled"
   );
+
+  // Helper function to calculate total amount from players for a specific booking
+  const calculateBookingTotalFromPlayers = (bookingId: string): number => {
+    return allOpenPlayPlayers
+      .filter(player => player.bookingId === bookingId)
+      .reduce((sum, player) => sum + parseFloat(player.totalAmountPaid), 0);
+  };
+
+  // Calculate total revenue from all Open Play players' fees
+  const totalRevenueFromPlayers = allOpenPlayPlayers
+    .filter(player => openPlayBookings.some(booking => booking.id === player.bookingId))
+    .reduce((sum, player) => sum + parseFloat(player.totalAmountPaid), 0);
 
   // Add player form
   const addPlayerForm = useForm<InsertOpenPlayPlayer>({
@@ -53,9 +70,13 @@ function OpenPlayManagementContent() {
       bookingId: "",
       playerName: "",
       opFee: "",
-      equipmentFee: "0",
+      equipmentFee: "0", // Legacy field, kept for compatibility
+      regularPaddleFee: "0",
+      brandedPaddleFee: "0",
+      lockerFee: "0",
       totalAmountPaid: "0",
       paymentMethod: "Cash",
+      referenceNo: "",
       datePaid: new Date().toISOString().split('T')[0],
       bookedIn: "Reclub",
     },
@@ -63,14 +84,18 @@ function OpenPlayManagementContent() {
 
   // Auto-calculate total amount paid when fees change
   const watchedOpFee = addPlayerForm.watch("opFee");
-  const watchedEquipmentFee = addPlayerForm.watch("equipmentFee");
+  const watchedRegularPaddleFee = addPlayerForm.watch("regularPaddleFee");
+  const watchedBrandedPaddleFee = addPlayerForm.watch("brandedPaddleFee");
+  const watchedLockerFee = addPlayerForm.watch("lockerFee");
   
   useEffect(() => {
     const opFee = parseFloat(watchedOpFee) || 0;
-    const equipmentFee = parseFloat(watchedEquipmentFee) || 0;
-    const totalAmountPaid = (opFee + equipmentFee).toFixed(2);
+    const regularPaddleFee = parseFloat(watchedRegularPaddleFee) || 0;
+    const brandedPaddleFee = parseFloat(watchedBrandedPaddleFee) || 0;
+    const lockerFee = parseFloat(watchedLockerFee) || 0;
+    const totalAmountPaid = (opFee + regularPaddleFee + brandedPaddleFee + lockerFee).toFixed(2);
     addPlayerForm.setValue("totalAmountPaid", totalAmountPaid);
-  }, [watchedOpFee, watchedEquipmentFee, addPlayerForm]);
+  }, [watchedOpFee, watchedRegularPaddleFee, watchedBrandedPaddleFee, watchedLockerFee, addPlayerForm]);
 
   // Edit player form
   const editPlayerForm = useForm<InsertOpenPlayPlayer>({
@@ -79,9 +104,13 @@ function OpenPlayManagementContent() {
       bookingId: "",
       playerName: "",
       opFee: "",
-      equipmentFee: "0",
+      equipmentFee: "0", // Legacy field, kept for compatibility
+      regularPaddleFee: "0",
+      brandedPaddleFee: "0",
+      lockerFee: "0",
       totalAmountPaid: "",
       paymentMethod: "Cash",
+      referenceNo: "",
       datePaid: new Date().toISOString().split('T')[0],
       bookedIn: "Reclub",
     },
@@ -92,6 +121,7 @@ function OpenPlayManagementContent() {
     mutationFn: (data: InsertOpenPlayPlayer) => apiRequest("POST", "/api/open-play-players", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", selectedBooking?.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] }); // Invalidate all players for Total Revenue calculation
       setIsAddPlayerDialogOpen(false);
       addPlayerForm.reset();
       toast({
@@ -113,6 +143,7 @@ function OpenPlayManagementContent() {
       apiRequest("PUT", `/api/open-play-players/${id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", selectedBooking?.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] }); // Invalidate all players for Total Revenue calculation
       setIsEditPlayerDialogOpen(false);
       setSelectedPlayer(null);
       editPlayerForm.reset();
@@ -134,6 +165,7 @@ function OpenPlayManagementContent() {
     mutationFn: (id: string) => apiRequest("DELETE", `/api/open-play-players/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", selectedBooking?.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] }); // Invalidate all players for Total Revenue calculation
       toast({
         title: "Player deleted",
         description: "Player has been successfully removed from the Open Play session.",
@@ -159,9 +191,13 @@ function OpenPlayManagementContent() {
         bookingId: selectedBooking.id,
         playerName: "",
         opFee: "",
-        equipmentFee: "0",
+        equipmentFee: "0", // Legacy field
+        regularPaddleFee: "0",
+        brandedPaddleFee: "0",
+        lockerFee: "0",
         totalAmountPaid: "0",
         paymentMethod: "Cash",
+        referenceNo: "",
         datePaid: new Date().toISOString().split('T')[0],
         bookedIn: "Reclub",
       });
@@ -175,9 +211,13 @@ function OpenPlayManagementContent() {
       bookingId: player.bookingId,
       playerName: player.playerName,
       opFee: player.opFee,
-      equipmentFee: player.equipmentFee || "0",
+      equipmentFee: player.equipmentFee || "0", // Legacy field
+      regularPaddleFee: player.regularPaddleFee || "0",
+      brandedPaddleFee: player.brandedPaddleFee || "0",
+      lockerFee: player.lockerFee || "0",
       totalAmountPaid: player.totalAmountPaid,
       paymentMethod: player.paymentMethod,
+      referenceNo: player.referenceNo || "",
       datePaid: player.datePaid,
       bookedIn: player.bookedIn || "Reclub",
     });
@@ -195,10 +235,12 @@ function OpenPlayManagementContent() {
   const onEditPlayer = (data: InsertOpenPlayPlayer) => {
     if (!selectedPlayer) return;
     
-    // Calculate total amount paid from OP fee and equipment fee
+    // Calculate total amount paid from OP fee and all additional fees
     const opFee = parseFloat(data.opFee) || 0;
-    const equipmentFee = parseFloat(data.equipmentFee) || 0;
-    const totalAmountPaid = (opFee + equipmentFee).toFixed(2);
+    const regularPaddleFee = parseFloat(data.regularPaddleFee) || 0;
+    const brandedPaddleFee = parseFloat(data.brandedPaddleFee) || 0;
+    const lockerFee = parseFloat(data.lockerFee) || 0;
+    const totalAmountPaid = (opFee + regularPaddleFee + brandedPaddleFee + lockerFee).toFixed(2);
     
     updatePlayerMutation.mutate({
       id: selectedPlayer.id,
@@ -267,7 +309,7 @@ function OpenPlayManagementContent() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold" data-testid="text-total-revenue">
-              ₱{openPlayBookings.reduce((sum, booking) => sum + parseFloat(booking.totalAmountToPay), 0).toFixed(2)}
+              ₱{totalRevenueFromPlayers.toFixed(2)}
             </div>
           </CardContent>
         </Card>
@@ -347,7 +389,7 @@ function OpenPlayManagementContent() {
                       {booking.numberOfPlayers}
                     </TableCell>
                     <TableCell data-testid={`text-booking-amount-${booking.id}`}>
-                      ₱{parseFloat(booking.totalAmountToPay).toFixed(2)}
+                      ₱{calculateBookingTotalFromPlayers(booking.id).toFixed(2)}
                     </TableCell>
                     <TableCell>
                       <Badge className={getPaymentStatusColor(booking.paymentStatus)} data-testid={`badge-payment-status-${booking.id}`}>
@@ -400,7 +442,7 @@ function OpenPlayManagementContent() {
                 </div>
                 <div>
                   <label className="text-sm font-medium">Total Amount:</label>
-                  <p>₱{parseFloat(selectedBooking.totalAmountToPay).toFixed(2)}</p>
+                  <p>₱{players.reduce((sum, player) => sum + parseFloat(player.totalAmountPaid), 0).toFixed(2)}</p>
                 </div>
               </div>
             )}
@@ -428,7 +470,9 @@ function OpenPlayManagementContent() {
                     <TableRow>
                       <TableHead>Player Name</TableHead>
                       <TableHead>OP Fee</TableHead>
-                      <TableHead>Equipment Fee</TableHead>
+                      <TableHead>Regular Paddle</TableHead>
+                      <TableHead>Branded Paddle</TableHead>
+                      <TableHead>Locker</TableHead>
                       <TableHead>Total Amount Paid</TableHead>
                       <TableHead>Payment Method</TableHead>
                       <TableHead>Date Paid</TableHead>
@@ -445,8 +489,14 @@ function OpenPlayManagementContent() {
                         <TableCell data-testid={`text-player-op-fee-${player.id}`}>
                           ₱{parseFloat(player.opFee).toFixed(2)}
                         </TableCell>
-                        <TableCell data-testid={`text-player-equipment-fee-${player.id}`}>
-                          ₱{parseFloat(player.equipmentFee).toFixed(2)}
+                        <TableCell data-testid={`text-player-regular-paddle-fee-${player.id}`}>
+                          ₱{parseFloat(player.regularPaddleFee || "0").toFixed(2)}
+                        </TableCell>
+                        <TableCell data-testid={`text-player-branded-paddle-fee-${player.id}`}>
+                          ₱{parseFloat(player.brandedPaddleFee || "0").toFixed(2)}
+                        </TableCell>
+                        <TableCell data-testid={`text-player-locker-fee-${player.id}`}>
+                          ₱{parseFloat(player.lockerFee || "0").toFixed(2)}
                         </TableCell>
                         <TableCell data-testid={`text-player-total-amount-${player.id}`}>
                           ₱{parseFloat(player.totalAmountPaid).toFixed(2)}
@@ -546,19 +596,47 @@ function OpenPlayManagementContent() {
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={addPlayerForm.control}
-                  name="equipmentFee"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Equipment Fee</FormLabel>
-                      <FormControl>
-                        <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-equipment-fee" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className="grid grid-cols-3 gap-4">
+                  <FormField
+                    control={addPlayerForm.control}
+                    name="regularPaddleFee"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Regular Paddle</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-regular-paddle-fee" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={addPlayerForm.control}
+                    name="brandedPaddleFee"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Branded Paddle</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-branded-paddle-fee" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={addPlayerForm.control}
+                    name="lockerFee"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Locker</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-locker-fee" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
               </div>
               <FormField
                 control={addPlayerForm.control}
@@ -584,6 +662,21 @@ function OpenPlayManagementContent() {
                   </FormItem>
                 )}
               />
+              {addPlayerForm.watch("paymentMethod") === "Gcash" && (
+                <FormField
+                  control={addPlayerForm.control}
+                  name="referenceNo"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Reference Number</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter Gcash reference number" {...field} data-testid="input-add-reference-no" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
               <FormField
                 control={addPlayerForm.control}
                 name="datePaid"
@@ -679,19 +772,47 @@ function OpenPlayManagementContent() {
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={editPlayerForm.control}
-                  name="equipmentFee"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Equipment Fee</FormLabel>
-                      <FormControl>
-                        <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-edit-equipment-fee" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className="grid grid-cols-3 gap-4">
+                  <FormField
+                    control={editPlayerForm.control}
+                    name="regularPaddleFee"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Regular Paddle</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-edit-regular-paddle-fee" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editPlayerForm.control}
+                    name="brandedPaddleFee"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Branded Paddle</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-edit-branded-paddle-fee" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editPlayerForm.control}
+                    name="lockerFee"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Locker</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-edit-locker-fee" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
               </div>
               <FormField
                 control={editPlayerForm.control}
@@ -717,6 +838,21 @@ function OpenPlayManagementContent() {
                   </FormItem>
                 )}
               />
+              {editPlayerForm.watch("paymentMethod") === "Gcash" && (
+                <FormField
+                  control={editPlayerForm.control}
+                  name="referenceNo"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Reference Number</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter Gcash reference number" {...field} data-testid="input-edit-reference-no" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
               <FormField
                 control={editPlayerForm.control}
                 name="datePaid"

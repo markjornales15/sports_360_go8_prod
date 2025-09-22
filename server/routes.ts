@@ -344,6 +344,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Open Play Player routes
+  app.get("/api/open-play-players", requireAuth, async (req, res) => {
+    try {
+      const players = await storage.getOpenPlayPlayers();
+      res.json(players);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch open play players" });
+    }
+  });
+
   app.get("/api/open-play-players/booking/:bookingId", requireAuth, async (req, res) => {
     try {
       const { bookingId } = req.params;
