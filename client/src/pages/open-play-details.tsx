@@ -1570,6 +1570,9 @@ function OpenPlayDetailsContent() {
                         queuePosition: restoredQueuePosition,
                         courtAssignment: undefined // Clear court assignment (sets to null in DB)
                       };
+
+                      // TODO: Add proper status change tracking for wait time calculation
+                      console.log(`Status change: ${player.playerName} ${player.status} → Ready`);
                       
                       const response = await apiRequest("PUT", `/api/open-play-players/${player.id}`, updateData);
                       console.log(`End game response for ${player.playerName}:`, response);
@@ -1869,6 +1872,9 @@ interface PlayerForMatching {
   gamesPlayed: number;
   opFee: string;
   status: string;
+  waitTimeMinutes?: number; // Track waiting time for fairness
+  queuePosition?: number; // Track original queue position
+  lastGameEndTime?: Date; // Track when player last finished a game
 }
 
 interface Team {
@@ -1880,6 +1886,13 @@ interface MatchResult {
   teamA: PlayerForMatching[];
   teamB: PlayerForMatching[];
   balanceScore: number; // Lower is better
+}
+
+interface FairnessValidationResult {
+  isValid: boolean;
+  violations: string[];
+  warnings: string[];
+  fairnessScore: number; // 0-100, higher is better
 }
 
 // Global Queue v2 Implementation
@@ -1961,21 +1974,187 @@ class GlobalQueueV2 {
       score -= 5;
     }
     
-    // Penalty for back-to-back players when others are waiting
+    // Enhanced fairness scoring with core invariants
     const allPlayers = [...match.teamA, ...match.teamB];
+    
+    // Core Invariant 1: Strict rotation - no second games before everyone gets first
+    const hasSecondGameBeforeAllFirstGames = this.violatesStrictRotation(allPlayers, readyQueue);
+    if (hasSecondGameBeforeAllFirstGames) {
+      score += 50; // Heavy penalty for violating core fairness
+    }
+    
+    // Core Invariant 2: Wait time fairness
+    score += this.calculateWaitTimePenalty(allPlayers);
+    
+    // Core Invariant 3: Games played fairness with exponential penalty
+    score += this.calculateGamesPlayedPenalty(allPlayers, readyQueue);
+    
+    // Penalty for back-to-back players when others are waiting
     allPlayers.forEach(player => {
       if (this.shouldAvoidBackToBack(player, readyQueue)) {
         score += 8;
       }
     });
     
-    // Bonus for less experienced players (fairness)
+    // Enhanced bonus for new players
     allPlayers.forEach(player => {
-      if (player.gamesPlayed === 0) score -= 3;
-      else if (player.gamesPlayed === 1) score -= 2;
+      if (player.gamesPlayed === 0) score -= 5; // Increased bonus for first-time players
+      else if (player.gamesPlayed === 1) score -= 3;
+      else if (player.gamesPlayed === 2) score -= 1;
     });
     
     return score;
+  }
+
+  // Core Invariant Testing Method 1: Strict Rotation Enforcement
+  private violatesStrictRotation(selectedPlayers: PlayerForMatching[], readyQueue: PlayerForMatching[]): boolean {
+    // Check if any selected player has more games than ANY waiting player with 0 games
+    const maxGamesInSelection = Math.max(...selectedPlayers.map(p => p.gamesPlayed));
+    const hasWaitingFirstTimers = readyQueue.some(p => p.gamesPlayed === 0);
+    
+    return maxGamesInSelection > 0 && hasWaitingFirstTimers;
+  }
+
+  // Core Invariant Testing Method 2: Wait Time Fairness
+  private calculateWaitTimePenalty(players: PlayerForMatching[]): number {
+    let penalty = 0;
+    
+    players.forEach(player => {
+      const waitTime = player.waitTimeMinutes || 0;
+      
+      // Exponential bonus for longer wait times
+      if (waitTime > 60) penalty -= 10; // 1+ hour wait
+      else if (waitTime > 30) penalty -= 5; // 30+ minutes wait
+      else if (waitTime > 15) penalty -= 2; // 15+ minutes wait
+    });
+    
+    return penalty;
+  }
+
+  // Core Invariant Testing Method 3: Games Played Fairness
+  private calculateGamesPlayedPenalty(selectedPlayers: PlayerForMatching[], allPlayers: PlayerForMatching[]): number {
+    const avgGamesPlayed = allPlayers.reduce((sum, p) => sum + p.gamesPlayed, 0) / allPlayers.length;
+    let penalty = 0;
+    
+    selectedPlayers.forEach(player => {
+      const deviation = player.gamesPlayed - avgGamesPlayed;
+      
+      // Exponential penalty for players above average
+      if (deviation > 1) penalty += Math.pow(deviation, 2) * 3;
+      else if (deviation > 0) penalty += deviation * 2;
+      
+      // Bonus for players below average
+      if (deviation < -1) penalty -= Math.abs(deviation) * 2;
+      else if (deviation < 0) penalty -= Math.abs(deviation);
+    });
+    
+    return penalty;
+  }
+
+  // Comprehensive Core Invariants Testing Framework
+  public validateFairnessInvariants(
+    selectedPlayers: PlayerForMatching[], 
+    allPlayers: PlayerForMatching[]
+  ): FairnessValidationResult {
+    const violations: string[] = [];
+    const warnings: string[] = [];
+    
+    // Invariant 1: Strict Rotation - No second games before everyone gets first
+    const strictRotationViolation = this.checkStrictRotationInvariant(selectedPlayers, allPlayers);
+    if (strictRotationViolation) {
+      violations.push(strictRotationViolation);
+    }
+    
+    // Invariant 2: Skill Balance - Teams must be reasonably balanced
+    const skillBalanceViolation = this.checkSkillBalanceInvariant(selectedPlayers);
+    if (skillBalanceViolation) {
+      violations.push(skillBalanceViolation);
+    }
+    
+    // Invariant 3: Games Played Variance - Distribution should be fair
+    const gamesPlayedWarning = this.checkGamesPlayedVariance(selectedPlayers, allPlayers);
+    if (gamesPlayedWarning) {
+      warnings.push(gamesPlayedWarning);
+    }
+    
+    // Invariant 4: Wait Time Fairness - Long waiters should get priority
+    const waitTimeWarning = this.checkWaitTimeFairness(selectedPlayers, allPlayers);
+    if (waitTimeWarning) {
+      warnings.push(waitTimeWarning);
+    }
+    
+    return {
+      isValid: violations.length === 0,
+      violations,
+      warnings,
+      fairnessScore: this.calculateOverallFairnessScore(selectedPlayers, allPlayers)
+    };
+  }
+
+  private checkStrictRotationInvariant(selectedPlayers: PlayerForMatching[], allPlayers: PlayerForMatching[]): string | null {
+    const maxGamesSelected = Math.max(...selectedPlayers.map(p => p.gamesPlayed));
+    const minGamesWaiting = Math.min(...allPlayers.filter(p => !selectedPlayers.includes(p)).map(p => p.gamesPlayed));
+    
+    if (maxGamesSelected > minGamesWaiting) {
+      return `VIOLATION: Player with ${maxGamesSelected} games selected while player with ${minGamesWaiting} games waiting`;
+    }
+    
+    return null;
+  }
+
+  private checkSkillBalanceInvariant(selectedPlayers: PlayerForMatching[]): string | null {
+    if (selectedPlayers.length < 4) return null;
+    
+    // Calculate team balance for 4-player game
+    const teamCombinations = this.generateTeamCombinations(selectedPlayers);
+    const bestBalance = Math.min(...teamCombinations.map(combo => combo.balanceScore));
+    
+    if (bestBalance > 3) { // Tolerance of 3 skill points difference
+      return `VIOLATION: Skill imbalance too high (${bestBalance} points difference)`;
+    }
+    
+    return null;
+  }
+
+  private checkGamesPlayedVariance(selectedPlayers: PlayerForMatching[], allPlayers: PlayerForMatching[]): string | null {
+    const selectedGames = selectedPlayers.map(p => p.gamesPlayed);
+    const avgSelected = selectedGames.reduce((sum, g) => sum + g, 0) / selectedGames.length;
+    const avgAll = allPlayers.reduce((sum, p) => sum + p.gamesPlayed, 0) / allPlayers.length;
+    
+    if (avgSelected > avgAll + 0.5) {
+      return `WARNING: Selected players have significantly more games (${avgSelected.toFixed(1)} vs ${avgAll.toFixed(1)} average)`;
+    }
+    
+    return null;
+  }
+
+  private checkWaitTimeFairness(selectedPlayers: PlayerForMatching[], allPlayers: PlayerForMatching[]): string | null {
+    const longWaiters = allPlayers.filter(p => (p.waitTimeMinutes || 0) > 30 && !selectedPlayers.includes(p));
+    const selectedShortWaiters = selectedPlayers.filter(p => (p.waitTimeMinutes || 0) < 15);
+    
+    if (longWaiters.length > 0 && selectedShortWaiters.length > 0) {
+      return `WARNING: ${longWaiters.length} long waiters (30+ min) skipped for ${selectedShortWaiters.length} short waiters (<15 min)`;
+    }
+    
+    return null;
+  }
+
+  private calculateOverallFairnessScore(selectedPlayers: PlayerForMatching[], allPlayers: PlayerForMatching[]): number {
+    let score = 100; // Start with perfect score
+    
+    // Deduct for games played imbalance
+    const selectedAvg = selectedPlayers.reduce((sum, p) => sum + p.gamesPlayed, 0) / selectedPlayers.length;
+    const allAvg = allPlayers.reduce((sum, p) => sum + p.gamesPlayed, 0) / allPlayers.length;
+    score -= Math.abs(selectedAvg - allAvg) * 10;
+    
+    // Deduct for wait time unfairness
+    const avgWaitSelected = selectedPlayers.reduce((sum, p) => sum + (p.waitTimeMinutes || 0), 0) / selectedPlayers.length;
+    const avgWaitAll = allPlayers.reduce((sum, p) => sum + (p.waitTimeMinutes || 0), 0) / allPlayers.length;
+    if (avgWaitSelected < avgWaitAll - 10) {
+      score -= 15; // Penalty for selecting players with lower wait times
+    }
+    
+    return Math.max(0, score);
   }
 
   autoMatch(
@@ -1987,8 +2166,49 @@ class GlobalQueueV2 {
     if (playersNeeded <= 0) return [];
     if (readyQueue.length < playersNeeded) return null;
     
-    // Get peek window
-    const peekWindow = readyQueue.slice(0, this.peekWindowSize);
+    // HARD CONSTRAINT 1: Strict rotation - progressive tier filtering
+    const gamesTiers = [...new Set(readyQueue.map(p => p.gamesPlayed))].sort((a, b) => a - b);
+    let eligiblePlayers: PlayerForMatching[] = [];
+    
+    // Find the minimum tier that has enough players
+    for (const tier of gamesTiers) {
+      const playersInTier = readyQueue.filter(p => p.gamesPlayed === tier);
+      if (playersInTier.length >= playersNeeded) {
+        eligiblePlayers = playersInTier;
+        console.log(`Strict rotation: Using tier ${tier} games (${playersInTier.length} players available)`);
+        break;
+      } else {
+        // Accumulate players from lower tiers if current tier doesn't have enough
+        eligiblePlayers = [...eligiblePlayers, ...playersInTier];
+        if (eligiblePlayers.length >= playersNeeded) {
+          console.log(`Strict rotation: Using tiers 0-${tier} games (${eligiblePlayers.length} players available)`);
+          break;
+        }
+      }
+    }
+    
+    // HARD CONSTRAINT 2: Back-to-back prevention when others are waiting
+    const now = new Date();
+    const nonBackToBackPlayers = eligiblePlayers.filter(player => {
+      if (!player.lastGameEndTime) return true; // No recent game
+      const minutesSinceLastGame = (now.getTime() - player.lastGameEndTime.getTime()) / (1000 * 60);
+      return minutesSinceLastGame >= 15; // At least 15 minutes rest required
+    });
+    
+    // Use non-back-to-back players if we have enough, otherwise allow back-to-back
+    const finalEligible = nonBackToBackPlayers.length >= playersNeeded 
+      ? nonBackToBackPlayers 
+      : eligiblePlayers;
+    
+    if (finalEligible.length < playersNeeded) {
+      console.log(`Hard constraints: Only ${finalEligible.length} eligible players, need ${playersNeeded}`);
+      return null;
+    }
+    
+    console.log(`Hard constraints: ${finalEligible.length} eligible players after filtering`);
+    
+    // Get peek window from eligible players only
+    const peekWindow = finalEligible.slice(0, Math.min(this.peekWindowSize, finalEligible.length));
     
     if (existingPlayers.length === 0) {
       // Full court match (4 players)
@@ -2086,15 +2306,57 @@ function CourtAssignmentInterface({
   // Initialize Global Queue v2 engine
   const queueEngine = new GlobalQueueV2(courts.length);
 
-  // Convert OpenPlayPlayer to PlayerForMatching format
-  const convertToMatchingFormat = (player: OpenPlayPlayer): PlayerForMatching => ({
-    id: player.id,
-    name: player.playerName,
-    level: (player.level || 'Intermediate') as 'Beginner' | 'Intermediate' | 'Advanced',
-    gamesPlayed: player.gamesPlayed || 0,
-    opFee: player.opFee,
-    status: player.status
-  });
+  // State to track player timestamps for wait time calculation
+  const [playerTimestamps, setPlayerTimestamps] = useState<{[playerId: string]: { readySince?: Date, lastGameEnd?: Date }}>({});
+
+  // Convert OpenPlayPlayer to PlayerForMatching format with real-time wait tracking
+  const convertToMatchingFormat = (player: OpenPlayPlayer): PlayerForMatching => {
+    const timestamps = playerTimestamps[player.id] || {};
+    const now = new Date();
+    
+    // Calculate wait time if player is in Ready status
+    let waitTimeMinutes = 0;
+    if (player.status === 'Ready' && timestamps.readySince) {
+      waitTimeMinutes = Math.floor((now.getTime() - timestamps.readySince.getTime()) / (1000 * 60));
+    }
+    
+    return {
+      id: player.id,
+      name: player.playerName,
+      level: (player.level || 'Intermediate') as 'Beginner' | 'Intermediate' | 'Advanced',
+      gamesPlayed: player.gamesPlayed || 0,
+      opFee: player.opFee,
+      status: player.status,
+      waitTimeMinutes,
+      queuePosition: player.queuePosition,
+      lastGameEndTime: timestamps.lastGameEnd
+    };
+  };
+
+  // Track when players change status to Ready (start waiting)
+  const trackPlayerStatusChange = (playerId: string, newStatus: string, oldStatus?: string) => {
+    const now = new Date();
+    
+    setPlayerTimestamps(prev => {
+      const current = prev[playerId] || {};
+      
+      if (newStatus === 'Ready' && oldStatus !== 'Ready') {
+        // Player just became Ready - start tracking wait time
+        return {
+          ...prev,
+          [playerId]: { ...current, readySince: now }
+        };
+      } else if (oldStatus === 'In-Game' && newStatus === 'Ready') {
+        // Player finished game and returned to Ready - track game end time
+        return {
+          ...prev,
+          [playerId]: { ...current, readySince: now, lastGameEnd: now }
+        };
+      }
+      
+      return prev;
+    });
+  };
 
   const handleAutoMatch = (courtName: string) => {
     try {
@@ -2118,6 +2380,38 @@ function CourtAssignmentInterface({
         });
         return;
       }
+
+      // Run comprehensive fairness validation on the selected match
+      const fairnessValidation = queueEngine.validateFairnessInvariants(
+        selectedPlayers,
+        matchingReadyPlayers
+      );
+      
+      console.log(`=== FAIRNESS VALIDATION for ${courtName} ===`);
+      console.log(`Selected Players:`, selectedPlayers.map(p => ({ 
+        name: p.name, 
+        gamesPlayed: p.gamesPlayed, 
+        level: p.level,
+        waitTimeMinutes: p.waitTimeMinutes 
+      })));
+      console.log(`Fairness Score: ${fairnessValidation.fairnessScore}/100`);
+      console.log(`Is Valid: ${fairnessValidation.isValid}`);
+      
+      // Log any violations or warnings with prominence
+      if (fairnessValidation.violations.length > 0) {
+        console.error(`🚨 FAIRNESS VIOLATIONS for ${courtName}:`, fairnessValidation.violations);
+        toast({
+          title: "Fairness Violation Detected",
+          description: `Auto Match for ${courtName} may not be optimal. Check console for details.`,
+          variant: "destructive",
+        });
+      }
+      if (fairnessValidation.warnings.length > 0) {
+        console.warn(`⚠️ FAIRNESS WARNINGS for ${courtName}:`, fairnessValidation.warnings);
+      }
+      
+      console.log(`Full Validation Result:`, fairnessValidation);
+      console.log(`=== END FAIRNESS VALIDATION ===`);
 
       // Add matched players to court
       setCourtAssignments(prev => ({
