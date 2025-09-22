@@ -1553,10 +1553,22 @@ function OpenPlayDetailsContent() {
                       console.log(`Ending game for player ${player.playerName} on ${courtName}: current games=${player.gamesPlayed}, incrementing to ${(player.gamesPlayed || 0) + 1}`);
                       
                       // Update player: increment games, return to Ready, clear court assignment
+                      // Get current Ready players to determine proper queue position restoration
+                      const currentReadyPlayers = playersByStatus.Ready || [];
+                      const savedQueuePosition = player.queuePosition;
+                      
+                      // Calculate restored position (insert at saved position or end of queue)
+                      let restoredQueuePosition = currentReadyPlayers.length; // Default to end
+                      if (savedQueuePosition !== null && savedQueuePosition !== undefined) {
+                        // Restore to original position, but adjust for current queue state
+                        restoredQueuePosition = Math.min(savedQueuePosition, currentReadyPlayers.length);
+                      }
+                      
                       const updateData = {
                         gamesPlayed: (player.gamesPlayed || 0) + 1,
-                        status: "Ready"
-                        // Omit courtAssignment and queuePosition to clear them
+                        status: "Ready",
+                        queuePosition: restoredQueuePosition,
+                        courtAssignment: undefined // Clear court assignment (sets to null in DB)
                       };
                       
                       const response = await apiRequest("PUT", `/api/open-play-players/${player.id}`, updateData);
@@ -1575,9 +1587,85 @@ function OpenPlayDetailsContent() {
                 await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] });
                 await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
                 
+                // Rebalance Ready queue to ensure fair ordering after game ends
+                console.log(`Rebalancing Ready queue after ending games on ${courtName}`);
+                
+                try {
+                  // Fetch updated players and rebalance Ready queue positions
+                  const { data: updatedPlayers } = await queryClient.fetchQuery({
+                    queryKey: ["/api/open-play-players/booking", bookingId],
+                    staleTime: 0
+                  });
+                  
+                  if (updatedPlayers) {
+                    const readyPlayers = updatedPlayers.filter((p: OpenPlayPlayer) => p.status === "Ready");
+                    
+                    // Sort by queuePosition with stable sorting for ties
+                    const sortedReadyPlayers = readyPlayers.sort((a: OpenPlayPlayer, b: OpenPlayPlayer) => {
+                      // Handle null/undefined positions (place at end)
+                      const posA = a.queuePosition;
+                      const posB = b.queuePosition;
+                      
+                      // Both have positions
+                      if (posA !== null && posA !== undefined && posB !== null && posB !== undefined) {
+                        if (posA !== posB) return posA - posB;
+                        // Tie-breaker: use player ID for stable sorting
+                        return a.id.localeCompare(b.id);
+                      }
+                      
+                      // Only A has position
+                      if (posA !== null && posA !== undefined) return -1;
+                      
+                      // Only B has position
+                      if (posB !== null && posB !== undefined) return 1;
+                      
+                      // Neither has position - sort by ID for stability
+                      return a.id.localeCompare(b.id);
+                    });
+                    
+                    // Debug: log current state before rebalancing
+                    console.log("Ready players before rebalancing:", readyPlayers.map(p => ({ 
+                      name: p.playerName, 
+                      id: p.id, 
+                      queuePosition: p.queuePosition 
+                    })));
+                    console.log("Sorted players for rebalancing:", sortedReadyPlayers.map(p => ({ 
+                      name: p.playerName, 
+                      id: p.id, 
+                      queuePosition: p.queuePosition 
+                    })));
+                    
+                    // Rebalance: assign sequential positions starting from 0
+                    const rebalancePromises = sortedReadyPlayers.map(async (player: OpenPlayPlayer, index: number) => {
+                      if (player.queuePosition !== index) {
+                        console.log(`Rebalancing ${player.playerName}: position ${player.queuePosition} → ${index}`);
+                        try {
+                          const result = await apiRequest("PUT", `/api/open-play-players/${player.id}`, { queuePosition: index });
+                          console.log(`Rebalance success for ${player.playerName}:`, result);
+                          return result;
+                        } catch (error) {
+                          console.error(`Rebalance error for ${player.playerName}:`, error);
+                          throw error;
+                        }
+                      }
+                      return Promise.resolve();
+                    });
+                    
+                    await Promise.all(rebalancePromises);
+                    console.log(`Queue rebalancing completed for ${courtName}`);
+                    
+                    // Final refresh after rebalancing
+                    await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] });
+                    await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
+                  }
+                } catch (rebalanceError) {
+                  console.error(`Queue rebalancing error for ${courtName}:`, rebalanceError);
+                  // Don't throw - game ending succeeded, rebalancing is optional
+                }
+                
                 toast({
                   title: "Game Ended",
-                  description: `Game ended on ${courtName}. ${inGamePlayersForCourt.length} players returned to ready list.`,
+                  description: `Game ended on ${courtName}. ${inGamePlayersForCourt.length} players returned to queue with restored positions.`,
                 });
                 
               } catch (error) {
@@ -1688,6 +1776,14 @@ function OpenPlayDetailsContent() {
                           {(() => {
                             const pickedOnThisCourt = players.filter(p => p.status === "Picked" && p.courtAssignment === court);
                             const inGameOnThisCourt = players.filter(p => p.status === "In-Game" && p.courtAssignment === court);
+                            
+                            // Debug logging for START GAME button state
+                            console.log(`START GAME Debug for ${court}:`, {
+                              court,
+                              pickedOnThisCourt: pickedOnThisCourt.map(p => ({ name: p.playerName, status: p.status, court: p.courtAssignment })),
+                              inGameOnThisCourt: inGameOnThisCourt.map(p => ({ name: p.playerName, status: p.status, court: p.courtAssignment })),
+                              allPlayers: players.map(p => ({ name: p.playerName, status: p.status, court: p.courtAssignment }))
+                            });
                             
                             if (pickedOnThisCourt.length > 0) {
                               return (
