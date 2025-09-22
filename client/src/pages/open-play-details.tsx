@@ -82,6 +82,7 @@ function OpenPlayDetailsContent() {
   const [isAddPlayerDialogOpen, setIsAddPlayerDialogOpen] = useState(false);
   const [isEditPlayerDialogOpen, setIsEditPlayerDialogOpen] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<OpenPlayPlayer | null>(null);
+  const [dragOver, setDragOver] = useState<string | null>(null);
 
   // Fetch the specific booking
   const { data: booking, isLoading: isLoadingBooking } = useQuery<Booking>({
@@ -1337,6 +1338,66 @@ function OpenPlayDetailsContent() {
             // Court names array for the interface
             const courts = ["Court 1", "Court 2", "Court 3", "Court 4"];
             
+            // Drag and drop handlers
+            const handleDragOver = (e: React.DragEvent, courtName: string) => {
+              e.preventDefault();
+              setDragOver(courtName);
+            };
+
+            const handleDragLeave = () => {
+              setDragOver(null);
+            };
+
+            const handleDrop = async (e: React.DragEvent, courtName: string) => {
+              e.preventDefault();
+              setDragOver(null);
+              
+              try {
+                const playerData = JSON.parse(e.dataTransfer.getData("text/plain"));
+                console.log(`Dropping player ${playerData.name} onto ${courtName}`);
+                
+                // Check if court already has 4 players
+                const playersOnCourt = players.filter(p => p.courtAssignment === courtName);
+                if (playersOnCourt.length >= 4) {
+                  toast({
+                    title: "Court Full",
+                    description: `${courtName} already has 4 players assigned.`,
+                    variant: "destructive",
+                  });
+                  return;
+                }
+                
+                // Update player with new court assignment and status
+                const updateData = {
+                  status: "Picked",
+                  courtAssignment: courtName,
+                  queuePosition: playersByStatus.Ready.findIndex(p => p.id === playerData.id) // Save original position
+                };
+                
+                console.log(`Updating dropped player ${playerData.name}:`, updateData);
+                
+                const response = await apiRequest("PUT", `/api/open-play-players/${playerData.id}`, updateData);
+                console.log(`Drop update response for ${playerData.name}:`, response);
+                
+                // Force cache invalidation to refresh UI
+                await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] });
+                await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
+                
+                toast({
+                  title: "Player Assigned",
+                  description: `${playerData.name} assigned to ${courtName}.`,
+                });
+                
+              } catch (error) {
+                console.error('Drop Error:', error);
+                toast({
+                  title: "Assignment Failed",
+                  description: "Failed to assign player to court. Please try again.",
+                  variant: "destructive",
+                });
+              }
+            };
+            
             // Auto Match handler - Court-specific assignment
             const handleAutoMatch = async (courtName: string) => {
               try {
@@ -1599,7 +1660,18 @@ function OpenPlayDetailsContent() {
                 {/* Court Grid */}
                 <div className="grid grid-cols-2 gap-4">
                   {courts.map(court => (
-                    <Card key={court} className="p-4">
+                    <Card 
+                      key={court} 
+                      className={`p-4 transition-colors ${
+                        dragOver === court 
+                          ? "border-primary border-2 bg-primary/5" 
+                          : "border-border"
+                      }`}
+                      onDragOver={(e) => handleDragOver(e, court)}
+                      onDragLeave={handleDragLeave}
+                      onDrop={(e) => handleDrop(e, court)}
+                      data-testid={`drop-zone-${court.toLowerCase().replace(' ', '-')}`}
+                    >
                       <div className="flex items-center justify-between mb-3">
                         <h4 className="font-medium">{court}</h4>
                         <div className="flex gap-2">
