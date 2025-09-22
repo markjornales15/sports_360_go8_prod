@@ -7,7 +7,7 @@ import { Eye, Home, Users, Plus, Pencil, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { insertOpenPlayPlayerSchema, updateOpenPlayPlayerSchema, PAYMENT_METHODS, BOOKED_IN_OPTIONS } from "@shared/schema";
+import { insertOpenPlayPlayerSchema, updateOpenPlayPlayerSchema, PAYMENT_METHODS, BOOKED_IN_OPTIONS, PLAYER_STATUS_OPTIONS } from "@shared/schema";
 import type { Booking, OpenPlayPlayer, InsertOpenPlayPlayer } from "@shared/schema";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
@@ -83,6 +83,7 @@ function OpenPlayManagementContent() {
       referenceNo: "",
       datePaid: new Date().toISOString().split('T')[0],
       bookedIn: "Reclub",
+      status: "Ready",
     },
   });
 
@@ -125,6 +126,7 @@ function OpenPlayManagementContent() {
       referenceNo: "",
       datePaid: new Date().toISOString().split('T')[0],
       bookedIn: "Reclub",
+      status: "Ready",
     },
   });
 
@@ -499,6 +501,7 @@ function OpenPlayManagementContent() {
                       <TableHead>Payment Method</TableHead>
                       <TableHead>Date Paid</TableHead>
                       <TableHead>Booked in</TableHead>
+                      <TableHead>Status</TableHead>
                       <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -531,6 +534,17 @@ function OpenPlayManagementContent() {
                         </TableCell>
                         <TableCell data-testid={`text-player-booked-in-${player.id}`}>
                           {player.bookedIn || "Reclub"}
+                        </TableCell>
+                        <TableCell data-testid={`text-player-status-${player.id}`}>
+                          <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                            player.status === 'Ready' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' :
+                            player.status === 'Resting' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200' :
+                            player.status === 'Waitlist' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200' :
+                            player.status === 'End-Game' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' :
+                            'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200'
+                          }`}>
+                            {player.status || 'Ready'}
+                          </span>
                         </TableCell>
                         <TableCell>
                           <div className="flex space-x-2">
@@ -620,6 +634,32 @@ function OpenPlayManagementContent() {
                         <FormControl>
                           <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-op-fee" />
                         </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                <div className="grid grid-cols-1 gap-4">
+                  <FormField
+                    control={addPlayerForm.control}
+                    name="status"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Player Status</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-add-player-status">
+                              <SelectValue placeholder="Select player status" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {PLAYER_STATUS_OPTIONS.map((status) => (
+                              <SelectItem key={status} value={status}>
+                                {status}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -901,6 +941,30 @@ function OpenPlayManagementContent() {
                     <FormControl>
                       <Input placeholder="Enter player name" {...field} data-testid="input-edit-player-name" />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={editPlayerForm.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Player Status</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-edit-player-status">
+                          <SelectValue placeholder="Select player status" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {PLAYER_STATUS_OPTIONS.map((status) => (
+                          <SelectItem key={status} value={status}>
+                            {status}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
