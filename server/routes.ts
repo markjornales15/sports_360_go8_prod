@@ -385,7 +385,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/open-play-players", requireAuth, async (req, res) => {
     try {
+      console.log("POST /api/open-play-players - received data:", JSON.stringify(req.body, null, 2));
       const validatedData = insertOpenPlayPlayerSchema.parse(req.body);
+      console.log("POST /api/open-play-players - validated data:", JSON.stringify(validatedData, null, 2));
       
       // Add audit trail information for creation
       const dataWithAudit = {
@@ -394,9 +396,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
       
       const player = await storage.createOpenPlayPlayer(dataWithAudit);
+      console.log("POST /api/open-play-players - created player:", JSON.stringify(player, null, 2));
       res.status(201).json(player);
     } catch (error) {
-      res.status(400).json({ error: "Invalid open play player data" });
+      console.error("POST /api/open-play-players - error:", error);
+      if (error instanceof Error) {
+        res.status(400).json({ error: `Invalid open play player data: ${error.message}` });
+      } else {
+        res.status(400).json({ error: "Invalid open play player data" });
+      }
     }
   });
 

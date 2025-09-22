@@ -174,7 +174,7 @@ const baseInsertOpenPlayPlayerSchema = createInsertSchema(openPlayPlayers).omit(
   referenceNo: z.string().optional(),
   datePaid: z.string().min(1, "Date paid is required"),
   bookedIn: z.string().min(1, "Booked in is required"),
-  status: z.enum(["Ready", "Resting", "Waitlist", "End-Game"]).optional().default("Ready"),
+  status: z.enum(["Ready", "Playing", "Resting", "Waitlist", "End-Game"]).optional().default("Ready"),
 });
 
 export const insertOpenPlayPlayerSchema = baseInsertOpenPlayPlayerSchema;
@@ -230,7 +230,7 @@ export const USER_STATUS = ["active", "suspended"] as const;
 export const BOOKED_IN_OPTIONS = ["Reclub", "WalkIn"] as const;
 
 // Player status options for Open Play queue management
-export const PLAYER_STATUS_OPTIONS = ["Ready", "Resting", "Waitlist", "End-Game"] as const;
+export const PLAYER_STATUS_OPTIONS = ["Ready", "Playing", "Resting", "Waitlist", "End-Game"] as const;
 
 // Player level options for skill balancing in Global Queue v2
 export const PLAYER_LEVELS = ["Beginner", "Intermediate", "Advanced"] as const;

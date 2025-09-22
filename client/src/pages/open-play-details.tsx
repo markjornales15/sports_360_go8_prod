@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -99,7 +99,7 @@ function OpenPlayDetailsContent() {
   const addPlayerForm = useForm<InsertOpenPlayPlayer>({
     resolver: zodResolver(insertOpenPlayPlayerSchema),
     defaultValues: {
-      bookingId: bookingId || "",
+      bookingId: "",
       playerName: "",
       level: "Intermediate",
       gamesPlayed: 0,
@@ -146,6 +146,14 @@ function OpenPlayDetailsContent() {
       status: "Ready",
     },
   });
+
+  // Update bookingId when it becomes available
+  useEffect(() => {
+    if (bookingId) {
+      addPlayerForm.setValue("bookingId", bookingId);
+      editPlayerForm.setValue("bookingId", bookingId);
+    }
+  }, [bookingId, addPlayerForm, editPlayerForm]);
 
   // Add Player mutation
   const addPlayerMutation = useMutation({
@@ -915,6 +923,52 @@ function OpenPlayDetailsContent() {
                           <FormLabel>Player Name</FormLabel>
                           <FormControl>
                             <Input placeholder="Enter player name" {...field} data-testid="input-edit-player-name" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="level"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Skill Level</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select skill level" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {PLAYER_LEVELS.map((level) => (
+                                <SelectItem key={level} value={level}>
+                                  {level}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={editPlayerForm.control}
+                      name="gamesPlayed"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Games Played</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              min="0" 
+                              placeholder="0" 
+                              {...field}
+                              onChange={(e) => {
+                                field.onChange(parseInt(e.target.value) || 0);
+                              }}
+                              data-testid="input-edit-games-played"
+                            />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
