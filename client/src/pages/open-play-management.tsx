@@ -242,6 +242,7 @@ function OpenPlayManagementContent() {
       referenceNo: player.referenceNo || "",
       datePaid: player.datePaid,
       bookedIn: player.bookedIn || "Reclub",
+      status: (player.status as "Ready" | "Resting" | "Waitlist" | "End-Game") || "Ready",
     });
     setIsEditPlayerDialogOpen(true);
   };
