@@ -67,6 +67,7 @@ import type { Booking, OpenPlayPlayer, InsertOpenPlayPlayer } from "@shared/sche
 import { 
   insertOpenPlayPlayerSchema, 
   PLAYER_STATUS_OPTIONS,
+  PLAYER_LEVELS,
   PAYMENT_METHODS,
   BOOKED_IN_OPTIONS
 } from "@shared/schema";
@@ -100,6 +101,8 @@ function OpenPlayDetailsContent() {
     defaultValues: {
       bookingId: bookingId || "",
       playerName: "",
+      level: "Intermediate",
+      gamesPlayed: 0,
       opFee: "",
       equipmentFee: "0", // Legacy field, kept for compatibility
       regularPaddleFee: "0",
@@ -124,6 +127,8 @@ function OpenPlayDetailsContent() {
     defaultValues: {
       bookingId: "",
       playerName: "",
+      level: "Intermediate",
+      gamesPlayed: 0,
       opFee: "",
       equipmentFee: "0",
       regularPaddleFee: "0",
@@ -243,6 +248,8 @@ function OpenPlayDetailsContent() {
     editPlayerForm.reset({
       bookingId: player.bookingId,
       playerName: player.playerName,
+      level: (player.level || "Intermediate") as "Beginner" | "Intermediate" | "Advanced",
+      gamesPlayed: player.gamesPlayed || 0,
       opFee: player.opFee,
       equipmentFee: player.equipmentFee,
       regularPaddleFee: player.regularPaddleFee || "0",
@@ -529,6 +536,52 @@ function OpenPlayDetailsContent() {
                           <FormLabel>Player Name</FormLabel>
                           <FormControl>
                             <Input placeholder="Enter player name" {...field} data-testid="input-add-player-name" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="level"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Skill Level</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select skill level" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {PLAYER_LEVELS.map((level) => (
+                                <SelectItem key={level} value={level}>
+                                  {level}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="gamesPlayed"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Games Played</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              min="0" 
+                              placeholder="0" 
+                              {...field}
+                              onChange={(e) => {
+                                field.onChange(parseInt(e.target.value) || 0);
+                              }}
+                              data-testid="input-add-games-played"
+                            />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -1192,11 +1245,294 @@ function OpenPlayDetailsContent() {
   );
 }
 
+// Global Queue v2 Rotation Engine
+interface PlayerForMatching {
+  id: string;
+  name: string;
+  level: 'Beginner' | 'Intermediate' | 'Advanced';
+  gamesPlayed: number;
+  opFee: string;
+  status: string;
+}
+
+interface Team {
+  players: PlayerForMatching[];
+  totalWeight: number;
+}
+
+interface MatchResult {
+  teamA: PlayerForMatching[];
+  teamB: PlayerForMatching[];
+  balanceScore: number; // Lower is better
+}
+
+// Global Queue v2 Implementation
+class GlobalQueueV2 {
+  private readonly skillWeights = { 'Beginner': 1, 'Intermediate': 2, 'Advanced': 3 };
+  private readonly numberOfCourts: number;
+  private readonly peekWindowSize: number;
+
+  constructor(numberOfCourts: number) {
+    this.numberOfCourts = numberOfCourts;
+    this.peekWindowSize = Math.min(Math.max(4 * numberOfCourts + 4, 12), 32);
+  }
+
+  private clamp(value: number, min: number, max: number): number {
+    return Math.min(Math.max(value, min), max);
+  }
+
+  private getPlayerWeight(player: PlayerForMatching): number {
+    return this.skillWeights[player.level];
+  }
+
+  private calculateTeamWeight(players: PlayerForMatching[]): number {
+    return players.reduce((sum, player) => sum + this.getPlayerWeight(player), 0);
+  }
+
+  private generateTeamCombinations(players: PlayerForMatching[]): MatchResult[] {
+    const results: MatchResult[] = [];
+    
+    // Generate all possible combinations of 2 players for team A
+    for (let i = 0; i < players.length - 1; i++) {
+      for (let j = i + 1; j < players.length; j++) {
+        const teamA = [players[i], players[j]];
+        const teamB = players.filter((_, idx) => idx !== i && idx !== j);
+        
+        if (teamB.length === 2) {
+          const teamAWeight = this.calculateTeamWeight(teamA);
+          const teamBWeight = this.calculateTeamWeight(teamB);
+          const balanceScore = Math.abs(teamAWeight - teamBWeight);
+          
+          results.push({
+            teamA,
+            teamB,
+            balanceScore
+          });
+        }
+      }
+    }
+    
+    return results.sort((a, b) => a.balanceScore - b.balanceScore);
+  }
+
+  private isSymmetricMix(teamA: PlayerForMatching[], teamB: PlayerForMatching[]): boolean {
+    const getTeamLevelSignature = (team: PlayerForMatching[]): string => {
+      return team.map(p => p.level.charAt(0)).sort().join('');
+    };
+    
+    return getTeamLevelSignature(teamA) === getTeamLevelSignature(teamB);
+  }
+
+  private hasRecentPartnership(player1: PlayerForMatching, player2: PlayerForMatching): boolean {
+    // TODO: Implement recent partnership tracking
+    // For now, return false - this would need game history storage
+    return false;
+  }
+
+  private shouldAvoidBackToBack(player: PlayerForMatching, readyQueue: PlayerForMatching[]): boolean {
+    // Avoid back-to-back games if player recently played and others are waiting
+    return player.gamesPlayed > 0 && readyQueue.length > 4;
+  }
+
+  private rateMatch(match: MatchResult, readyQueue: PlayerForMatching[]): number {
+    let score = 0;
+    
+    // Primary: Balance (lower balance score is better)
+    score += match.balanceScore * 10;
+    
+    // Bonus for symmetric mixes (A+I vs A+I, I+B vs I+B, etc.)
+    if (this.isSymmetricMix(match.teamA, match.teamB)) {
+      score -= 5;
+    }
+    
+    // Penalty for back-to-back players when others are waiting
+    const allPlayers = [...match.teamA, ...match.teamB];
+    allPlayers.forEach(player => {
+      if (this.shouldAvoidBackToBack(player, readyQueue)) {
+        score += 8;
+      }
+    });
+    
+    // Bonus for less experienced players (fairness)
+    allPlayers.forEach(player => {
+      if (player.gamesPlayed === 0) score -= 3;
+      else if (player.gamesPlayed === 1) score -= 2;
+    });
+    
+    return score;
+  }
+
+  autoMatch(
+    readyQueue: PlayerForMatching[], 
+    existingPlayers: PlayerForMatching[] = []
+  ): PlayerForMatching[] | null {
+    const playersNeeded = 4 - existingPlayers.length;
+    
+    if (playersNeeded <= 0) return [];
+    if (readyQueue.length < playersNeeded) return null;
+    
+    // Get peek window
+    const peekWindow = readyQueue.slice(0, this.peekWindowSize);
+    
+    if (existingPlayers.length === 0) {
+      // Full court match (4 players)
+      if (peekWindow.length < 4) return null;
+      
+      // Generate all possible 4-player combinations from peek window
+      const combinations: PlayerForMatching[][] = [];
+      
+      for (let i = 0; i < peekWindow.length - 3; i++) {
+        for (let j = i + 1; j < peekWindow.length - 2; j++) {
+          for (let k = j + 1; k < peekWindow.length - 1; k++) {
+            for (let l = k + 1; l < peekWindow.length; l++) {
+              combinations.push([peekWindow[i], peekWindow[j], peekWindow[k], peekWindow[l]]);
+            }
+          }
+        }
+      }
+      
+      let bestMatch: MatchResult | null = null;
+      let bestScore = Infinity;
+      
+      // Evaluate each 4-player combination
+      for (const fourPlayers of combinations.slice(0, 20)) { // Limit for performance
+        const possibleMatches = this.generateTeamCombinations(fourPlayers);
+        
+        for (const match of possibleMatches.slice(0, 3)) { // Top 3 team combinations
+          const score = this.rateMatch(match, readyQueue);
+          
+          if (score < bestScore && match.balanceScore <= 2) { // Accept reasonable balance
+            bestScore = score;
+            bestMatch = match;
+          }
+        }
+      }
+      
+      return bestMatch ? [...bestMatch.teamA, ...bestMatch.teamB] : null;
+      
+    } else {
+      // Partial match (fill remaining slots)
+      if (peekWindow.length < playersNeeded) return null;
+      
+      // Generate combinations for remaining slots
+      const generateCombinations = (arr: PlayerForMatching[], size: number): PlayerForMatching[][] => {
+        if (size === 1) return arr.map(item => [item]);
+        
+        const combinations: PlayerForMatching[][] = [];
+        for (let i = 0; i < arr.length - size + 1; i++) {
+          const rest = generateCombinations(arr.slice(i + 1), size - 1);
+          rest.forEach(combination => {
+            combinations.push([arr[i], ...combination]);
+          });
+        }
+        return combinations;
+      };
+      
+      const possibleAdditions = generateCombinations(peekWindow, playersNeeded);
+      
+      let bestAddition: PlayerForMatching[] | null = null;
+      let bestBalance = Infinity;
+      
+      for (const addition of possibleAdditions.slice(0, 15)) { // Limit for performance
+        const allPlayers = [...existingPlayers, ...addition];
+        const teamCombinations = this.generateTeamCombinations(allPlayers);
+        
+        if (teamCombinations.length > 0) {
+          const bestTeamMatch = teamCombinations[0];
+          
+          if (bestTeamMatch.balanceScore < bestBalance) {
+            bestBalance = bestTeamMatch.balanceScore;
+            bestAddition = addition;
+          }
+        }
+      }
+      
+      return bestAddition;
+    }
+  }
+}
+
 // Court Assignment Interface Component
-function CourtAssignmentInterface({ courts }: { courts: string[] }) {
+function CourtAssignmentInterface({ 
+  courts, 
+  readyPlayers = [],
+  onPlayerStatusUpdate 
+}: { 
+  courts: string[];
+  readyPlayers?: OpenPlayPlayer[];
+  onPlayerStatusUpdate?: (playerId: string, newStatus: string) => void;
+}) {
   const [courtAssignments, setCourtAssignments] = useState<{[key: string]: any[]}>({});
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [playerInput, setPlayerInput] = useState<{[key: string]: string}>({});
+  const { toast } = useToast();
+
+  // Initialize Global Queue v2 engine
+  const queueEngine = new GlobalQueueV2(courts.length);
+
+  // Convert OpenPlayPlayer to PlayerForMatching format
+  const convertToMatchingFormat = (player: OpenPlayPlayer): PlayerForMatching => ({
+    id: player.id,
+    name: player.playerName,
+    level: (player.level || 'Intermediate') as 'Beginner' | 'Intermediate' | 'Advanced',
+    gamesPlayed: player.gamesPlayed || 0,
+    opFee: player.opFee,
+    status: player.status
+  });
+
+  const handleAutoMatch = (courtName: string) => {
+    try {
+      // Convert ready players to matching format
+      const matchingReadyPlayers = readyPlayers
+        .filter(p => p.status === 'Ready')
+        .map(convertToMatchingFormat);
+
+      // Get existing players on this court
+      const existingPlayersOnCourt = (courtAssignments[courtName] || [])
+        .map(p => convertToMatchingFormat(p));
+
+      // Use Global Queue v2 to find best match
+      const selectedPlayers = queueEngine.autoMatch(matchingReadyPlayers, existingPlayersOnCourt);
+
+      if (!selectedPlayers || selectedPlayers.length === 0) {
+        toast({
+          title: "Auto Match Failed",
+          description: "Not enough suitable players available for matching.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Add matched players to court
+      setCourtAssignments(prev => ({
+        ...prev,
+        [courtName]: [...(prev[courtName] || []), ...selectedPlayers]
+      }));
+
+      // Update player statuses to Playing
+      selectedPlayers.forEach(player => {
+        onPlayerStatusUpdate?.(player.id, 'Playing');
+      });
+
+      // Show success message
+      const teamInfo = selectedPlayers.length === 4 ? 
+        `Full match (${selectedPlayers.length} players)` : 
+        `Added ${selectedPlayers.length} players`;
+      
+      toast({
+        title: "Auto Match Success",
+        description: `${teamInfo} assigned to ${courtName} using Global Queue v2 fairness algorithm.`,
+      });
+
+    } catch (error) {
+      console.error('Auto Match Error:', error);
+      toast({
+        title: "Auto Match Error",
+        description: "Failed to process auto match. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
 
   const handleDragOver = (e: React.DragEvent, courtName: string) => {
     e.preventDefault();
@@ -1367,7 +1703,13 @@ function CourtAssignmentInterface({ courts }: { courts: string[] }) {
                     >
                       Clear Players
                     </Button>
-                    <Button size="sm" variant="outline">
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={() => handleAutoMatch(court)}
+                      data-testid={`button-auto-match-${court}`}
+                      className="bg-blue-50 text-blue-700 hover:bg-blue-100"
+                    >
                       Auto Match
                     </Button>
                   </div>
@@ -1493,7 +1835,17 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayer[] }) {
 
         {/* Right Side - Courts (much wider for better visibility) */}
         <div className="col-span-8">
-          <CourtAssignmentInterface courts={courts} />
+          <CourtAssignmentInterface 
+            courts={courts} 
+            readyPlayers={playersByStatus.Ready}
+            onPlayerStatusUpdate={(playerId, newStatus) => {
+              // TODO: Implement actual player status update via API
+              toast({
+                title: "Status Update",
+                description: `Player status would be updated to ${newStatus}`,
+              });
+            }}
+          />
         </div>
       </div>
     </div>
