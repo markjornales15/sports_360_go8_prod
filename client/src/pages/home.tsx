@@ -211,6 +211,7 @@ export default function Home() {
   const watchedEndTime = form.watch("endTime");
   const watchedNumberOfPlayers = form.watch("numberOfPlayers");
   const watchedRentalType = form.watch("rentalType");
+  const watchedCourtNumbers = form.watch("courtNumbers");
   const watchedRegularPaddleQty = form.watch("regularPaddleQty");
   const watchedBrandedPaddleQty = form.watch("brandedPaddleQty");
   const watchedLockerQty = form.watch("lockerQty");
@@ -219,10 +220,11 @@ export default function Home() {
   const watchedTotalRentalFee = form.watch("totalRentalFee");
   const watchedTotalEntranceFee = form.watch("totalEntranceFee");
 
-  // Helper function to calculate rental fee based on rental type and time
-  const calculateRentalFee = (rentalType: string, fromTime: string, endTime: string, hours: number): number => {
+  // Helper function to calculate rental fee based on rental type, time, and number of courts
+  const calculateRentalFee = (rentalType: string, fromTime: string, endTime: string, hours: number, courtNumbers: string[]): number => {
     if (rentalType === "Court Rental") {
-      return hours * 400; // 400 per hour
+      const numberOfCourts = courtNumbers.length;
+      return numberOfCourts * hours * 400; // 400 per hour per court
     }
     return 0; // No rental fee for other types
   };
@@ -268,7 +270,7 @@ export default function Home() {
 
   // Auto-calculate values based on current form state
   const calculatedHours = calculateHours(watchedFromTime, watchedEndTime);
-  const baseRentalFee = calculateRentalFee(watchedRentalType, watchedFromTime, watchedEndTime, calculatedHours);
+  const baseRentalFee = calculateRentalFee(watchedRentalType, watchedFromTime, watchedEndTime, calculatedHours, watchedCourtNumbers);
   const calculatedEntranceFee = calculateEntranceFee(watchedRentalType, watchedFromTime, watchedEndTime, watchedNumberOfPlayers);
   
   // Calculate additional rental fees (with defaults to prevent NaN)
@@ -291,7 +293,7 @@ export default function Home() {
   useEffect(() => {
     form.setValue("totalHours", calculatedHours);
     form.setValue("totalRentalFee", calculatedRentalFee.toString());
-  }, [watchedFromTime, watchedEndTime, watchedRentalType, watchedRegularPaddleQty, watchedBrandedPaddleQty, watchedLockerQty, calculatedHours, calculatedRentalFee, form]);
+  }, [watchedFromTime, watchedEndTime, watchedRentalType, watchedCourtNumbers, watchedRegularPaddleQty, watchedBrandedPaddleQty, watchedLockerQty, calculatedHours, calculatedRentalFee, form]);
 
   useEffect(() => {
     form.setValue("totalEntranceFee", calculatedEntranceFee.toString());
