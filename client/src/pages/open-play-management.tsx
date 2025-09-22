@@ -584,47 +584,62 @@ function OpenPlayManagementContent() {
 
       {/* Add Player Dialog */}
       <Dialog open={isAddPlayerDialogOpen} onOpenChange={setIsAddPlayerDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add Player</DialogTitle>
             <DialogDescription>Add a new player to this Open Play session.</DialogDescription>
           </DialogHeader>
           <Form {...addPlayerForm}>
-            <form onSubmit={addPlayerForm.handleSubmit(onAddPlayer)} className="space-y-4">
-              <FormField
-                control={addPlayerForm.control}
-                name="playerName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Player Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Enter player name" {...field} data-testid="input-add-player-name" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={addPlayerForm.control}
-                  name="opFee"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>OP Fee</FormLabel>
-                      <FormControl>
-                        <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-op-fee" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+            <form onSubmit={addPlayerForm.handleSubmit(onAddPlayer)} className="space-y-6">
+              {/* Player Information Section */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 pb-2 border-b border-border/30">
+                  <div className="w-2 h-2 bg-primary rounded-full"></div>
+                  <h3 className="text-lg font-semibold text-foreground">Player Information</h3>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={addPlayerForm.control}
+                    name="playerName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Player Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Enter player name" {...field} data-testid="input-add-player-name" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={addPlayerForm.control}
+                    name="opFee"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>OP Fee (PHP)</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-op-fee" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              {/* Equipment Rentals Section */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 pb-2 border-b border-border/30">
+                  <div className="w-2 h-2 bg-primary rounded-full"></div>
+                  <h3 className="text-lg font-semibold text-foreground">Equipment Rentals</h3>
+                </div>
                 <div className="grid grid-cols-3 gap-4">
                   <FormField
                     control={addPlayerForm.control}
                     name="regularPaddleFee"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Regular Paddle</FormLabel>
+                        <FormLabel>Regular Paddle (PHP)</FormLabel>
                         <FormControl>
                           <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-regular-paddle-fee" />
                         </FormControl>
@@ -637,7 +652,7 @@ function OpenPlayManagementContent() {
                     name="brandedPaddleFee"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Branded Paddle</FormLabel>
+                        <FormLabel>Branded Paddle (PHP)</FormLabel>
                         <FormControl>
                           <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-branded-paddle-fee" />
                         </FormControl>
@@ -650,7 +665,7 @@ function OpenPlayManagementContent() {
                     name="lockerFee"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Locker</FormLabel>
+                        <FormLabel>Locker (PHP)</FormLabel>
                         <FormControl>
                           <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-locker-fee" />
                         </FormControl>
@@ -659,166 +674,193 @@ function OpenPlayManagementContent() {
                     )}
                   />
                 </div>
+              </div>
 
-                {/* Add-ons Section */}
-                <div className="space-y-4">
-                  <h4 className="text-lg font-semibold">Add-ons</h4>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-3">
-                      <h5 className="text-sm font-medium text-muted-foreground">T-shirts</h5>
-                      <div className="grid grid-cols-2 gap-2">
-                        <FormField
-                          control={addPlayerForm.control}
-                          name="tshirtQty"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Quantity</FormLabel>
-                              <FormControl>
-                                <Input 
-                                  type="number" 
-                                  min="0" 
-                                  placeholder="0"
-                                  {...field} 
-                                  onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
-                                  data-testid="input-add-tshirt-qty" 
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={addPlayerForm.control}
-                          name="tshirtAmount"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Total Amount</FormLabel>
-                              <FormControl>
-                                <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-tshirt-amount" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
+              {/* Add-ons Section */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 pb-2 border-b border-border/30">
+                  <div className="w-2 h-2 bg-primary rounded-full"></div>
+                  <h3 className="text-lg font-semibold text-foreground">Add-ons</h3>
+                </div>
+                <div className="grid grid-cols-2 gap-6">
+                  <div className="space-y-3">
+                    <h4 className="text-md font-medium text-muted-foreground">T-shirts</h4>
+                    <div className="grid grid-cols-2 gap-3">
+                      <FormField
+                        control={addPlayerForm.control}
+                        name="tshirtQty"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Quantity</FormLabel>
+                            <FormControl>
+                              <Input 
+                                type="number" 
+                                min="0" 
+                                placeholder="0"
+                                {...field} 
+                                onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                                data-testid="input-add-tshirt-qty" 
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={addPlayerForm.control}
+                        name="tshirtAmount"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Total Amount (PHP)</FormLabel>
+                            <FormControl>
+                              <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-tshirt-amount" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
                     </div>
-                    <div className="space-y-3">
-                      <h5 className="text-sm font-medium text-muted-foreground">Balls</h5>
-                      <div className="grid grid-cols-2 gap-2">
-                        <FormField
-                          control={addPlayerForm.control}
-                          name="ballQty"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Quantity</FormLabel>
-                              <FormControl>
-                                <Input 
-                                  type="number" 
-                                  min="0" 
-                                  placeholder="0"
-                                  {...field} 
-                                  onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
-                                  data-testid="input-add-ball-qty" 
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={addPlayerForm.control}
-                          name="ballAmount"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Total Amount</FormLabel>
-                              <FormControl>
-                                <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-ball-amount" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
+                  </div>
+                  <div className="space-y-3">
+                    <h4 className="text-md font-medium text-muted-foreground">Balls</h4>
+                    <div className="grid grid-cols-2 gap-3">
+                      <FormField
+                        control={addPlayerForm.control}
+                        name="ballQty"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Quantity</FormLabel>
+                            <FormControl>
+                              <Input 
+                                type="number" 
+                                min="0" 
+                                placeholder="0"
+                                {...field} 
+                                onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                                data-testid="input-add-ball-qty" 
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={addPlayerForm.control}
+                        name="ballAmount"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Total Amount (PHP)</FormLabel>
+                            <FormControl>
+                              <Input type="number" step="0.01" placeholder="0.00" {...field} data-testid="input-add-ball-amount" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
                     </div>
                   </div>
                 </div>
               </div>
-              <FormField
-                control={addPlayerForm.control}
-                name="paymentMethod"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Payment Method</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-add-payment-method">
-                          <SelectValue placeholder="Select payment method" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {PAYMENT_METHODS.map((method) => (
-                          <SelectItem key={method} value={method}>
-                            {method}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              {addPlayerForm.watch("paymentMethod") === "Gcash" && (
-                <FormField
-                  control={addPlayerForm.control}
-                  name="referenceNo"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Reference Number</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Enter Gcash reference number" {...field} data-testid="input-add-reference-no" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
+              {/* Payment Information Section */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 pb-2 border-b border-border/30">
+                  <div className="w-2 h-2 bg-primary rounded-full"></div>
+                  <h3 className="text-lg font-semibold text-foreground">Payment Information</h3>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={addPlayerForm.control}
+                    name="paymentMethod"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Payment Method</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-add-payment-method">
+                              <SelectValue placeholder="Select payment method" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {PAYMENT_METHODS.map((method) => (
+                              <SelectItem key={method} value={method}>
+                                {method}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={addPlayerForm.control}
+                    name="datePaid"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Date Paid</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} data-testid="input-add-date-paid" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  {addPlayerForm.watch("paymentMethod") === "Gcash" && (
+                    <FormField
+                      control={addPlayerForm.control}
+                      name="referenceNo"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Reference Number</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Enter Gcash reference number" {...field} data-testid="input-add-reference-no" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                   )}
-                />
-              )}
-              <FormField
-                control={addPlayerForm.control}
-                name="datePaid"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Date Paid</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} data-testid="input-add-date-paid" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={addPlayerForm.control}
-                name="bookedIn"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Booked in</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-add-booked-in">
-                          <SelectValue placeholder="Select booking type" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {BOOKED_IN_OPTIONS.map((option) => (
-                          <SelectItem key={option} value={option}>
-                            {option}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                  <FormField
+                    control={addPlayerForm.control}
+                    name="bookedIn"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Booked in</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-add-booked-in">
+                              <SelectValue placeholder="Select booking type" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {BOOKED_IN_OPTIONS.map((option) => (
+                              <SelectItem key={option} value={option}>
+                                {option}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              {/* Total Amount Display */}
+              <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
+                <div className="flex justify-between items-center">
+                  <h3 className="text-lg font-semibold text-primary">Total Amount to Pay:</h3>
+                  <div className="text-2xl font-bold text-primary">
+                    PHP {addPlayerForm.watch("totalAmountPaid") || "0.00"}
+                  </div>
+                </div>
+                <div className="text-xs text-muted-foreground mt-2">
+                  Auto-calculated from OP Fee + Equipment + Add-ons
+                </div>
+              </div>
               <div className="flex justify-end space-x-2">
                 <Button
                   type="button"
