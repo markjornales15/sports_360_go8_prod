@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { Calendar, Plus, Clock, Users, DollarSign, ChevronLeft, ChevronRight, CalendarDays, Edit, X, Trash2, ArrowUpDown, Settings, LogOut, Search, Filter } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { format, addDays, subDays } from "date-fns";
@@ -383,6 +384,10 @@ export default function Home() {
       totalHours: 1,
       renterName: "",
       numberOfPlayers: 2,
+      maxPlayers: 8,
+      isFree: false,
+      sessionPrice: "150.00",
+      allowWaitlist: true,
       totalRentalFee: "400",
       totalEntranceFee: "100",
       regularPaddleQty: 0,
@@ -411,6 +416,10 @@ export default function Home() {
       totalHours: booking.totalHours,
       renterName: booking.renterName,
       numberOfPlayers: booking.numberOfPlayers,
+      maxPlayers: booking.maxPlayers || 8,
+      isFree: booking.isFree || false,
+      sessionPrice: booking.sessionPrice || "150.00",
+      allowWaitlist: booking.allowWaitlist || true,
       totalRentalFee: booking.totalRentalFee,
       totalEntranceFee: booking.totalEntranceFee,
       regularPaddleQty: booking.regularPaddleQty || 0,
@@ -1135,6 +1144,103 @@ export default function Home() {
                     <div></div> {/* Empty div for grid alignment */}
                   </div>
                 </div>
+
+                {/* Open Play Settings Section - Only show for Open Play */}
+                {watchedRentalType === "Open Play" && (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2 pb-2 border-b border-border/30">
+                      <div className="w-2 h-2 bg-cyan-500 rounded-full"></div>
+                      <h3 className="text-lg font-semibold text-foreground">Open Play Settings</h3>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="maxPlayers"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Maximum Players</FormLabel>
+                            <FormControl>
+                              <Input 
+                                type="number" 
+                                min="1" 
+                                max="20"
+                                {...field} 
+                                onChange={(e) => field.onChange(parseInt(e.target.value))}
+                                data-testid="input-max-players"
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="allowWaitlist"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                            <div className="space-y-0.5">
+                              <FormLabel>Allow Waitlist</FormLabel>
+                              <div className="text-sm text-muted-foreground">
+                                Allow players to join waitlist when full
+                              </div>
+                            </div>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                data-testid="switch-allow-waitlist"
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="isFree"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                            <div className="space-y-0.5">
+                              <FormLabel>Free Session</FormLabel>
+                              <div className="text-sm text-muted-foreground">
+                                No payment required for registration
+                              </div>
+                            </div>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                data-testid="switch-is-free"
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                      {!form.watch("isFree") && (
+                        <FormField
+                          control={form.control}
+                          name="sessionPrice"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Session Price (PHP per player)</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  type="number" 
+                                  step="0.01"
+                                  min="0"
+                                  {...field} 
+                                  data-testid="input-session-price"
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {/* Fee Summary Section */}
                 <div className="space-y-4">
