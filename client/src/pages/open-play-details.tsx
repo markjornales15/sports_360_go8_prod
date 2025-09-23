@@ -1954,7 +1954,7 @@ interface PlayerForMatching {
   opFee: string;
   status: string;
   waitTimeMinutes?: number; // Track waiting time for fairness
-  queuePosition?: number; // Track original queue position
+  queuePosition: number | null; // Track original queue position - CRITICAL for fairness
   lastGameEndTime?: Date; // Track when player last finished a game
 }
 
@@ -2245,26 +2245,68 @@ class GlobalQueueV2 {
     const playersNeeded = 4 - existingPlayers.length;
     
     console.log(`🔧 GlobalQueueV2.autoMatch(): ${readyQueue.length} players available, need ${playersNeeded} for court`);
-    console.log(`🔧 Ready queue player names:`, readyQueue.map(p => p.name));
+    
+    // 🔒 CRITICAL FIX: Ensure strict queue position sorting before processing
+    // Sort by queuePosition ascending to guarantee "first come, first play" 
+    const strictSortedQueue = [...readyQueue].sort((a, b) => {
+      const posA = Number(a.queuePosition); // Coerce to number for safe comparison
+      const posB = Number(b.queuePosition);
+      
+      // Both have valid positions - sort by queue position ascending
+      if (!isNaN(posA) && !isNaN(posB)) {
+        if (posA !== posB) return posA - posB;
+        // Tie-breaker: use player name for stable sorting
+        return a.name.localeCompare(b.name);
+      }
+      
+      // Only A has valid position (A comes first)
+      if (!isNaN(posA)) return -1;
+      
+      // Only B has valid position (B comes first)  
+      if (!isNaN(posB)) return 1;
+      
+      // Neither has valid position - sort by name for stability
+      return a.name.localeCompare(b.name);
+    });
+    
+    // 🐛 CRITICAL DEBUG: Log detailed queue state to understand the discrepancy
+    console.log(`🔍 DETAILED QUEUE DEBUG:`);
+    console.log(`🔍 Original order vs Queue Position sorted order:`);
+    console.log(`🔍 ORIGINAL first 10 players received by algorithm:`);
+    readyQueue.slice(0, 10).forEach((player, index) => {
+      console.log(`🔍   ${index + 1}. ${player.name} (queuePos: ${player.queuePosition ?? 'undefined'}, level: ${player.level})`);
+    });
+    console.log(`🔍 SORTED first 10 players (by queue position):`);
+    strictSortedQueue.slice(0, 10).forEach((player, index) => {
+      console.log(`🔍   ${index + 1}. ${player.name} (queuePos: ${player.queuePosition ?? 'undefined'}, level: ${player.level})`);
+    });
     
     if (playersNeeded <= 0) {
       console.log(`🔧 Returning empty array - no players needed (${playersNeeded} <= 0)`);
       return [];
     }
     
-    if (readyQueue.length < playersNeeded) {
-      console.error(`🔧 INSUFFICIENT PLAYERS: ${readyQueue.length} available, need ${playersNeeded}`);
+    if (strictSortedQueue.length < playersNeeded) {
+      console.error(`🔧 INSUFFICIENT PLAYERS: ${strictSortedQueue.length} available, need ${playersNeeded}`);
       return null;
     }
     
-    // 🔒 ABSOLUTE QUEUE FAIRNESS: "First come, first play" - never skip players for skill reasons
+    // 🔒 ABSOLUTE QUEUE FAIRNESS: Use sorted queue to ensure "first come, first play"
     // Skill balancing only affects team arrangement (which players on Team A vs Team B)
     
-    const eligiblePlayers = this.filterEligiblePlayersWithBackToBack(readyQueue);
+    const eligiblePlayers = this.filterEligiblePlayersWithBackToBack(strictSortedQueue);
+    
+    // 🐛 DEBUG: Check if filtering changed anything
+    if (eligiblePlayers.length !== strictSortedQueue.length) {
+      console.log(`🚫 FILTERING APPLIED: ${strictSortedQueue.length} → ${eligiblePlayers.length} players`);
+      console.log(`🚫 Filtered out:`, strictSortedQueue.filter(p => !eligiblePlayers.includes(p)).map(p => p.name));
+    } else {
+      console.log(`🚫 NO FILTERING: All ${strictSortedQueue.length} players remain eligible`);
+    }
     
     if (eligiblePlayers.length < playersNeeded) {
       console.log(`🔄 FALLBACK: Insufficient eligible players (${eligiblePlayers.length}), using strict queue order`);
-      return readyQueue.slice(0, playersNeeded);
+      return strictSortedQueue.slice(0, playersNeeded);
     }
     
     // STRICT SELECTION: Always take the first N eligible players - no exceptions
@@ -2272,7 +2314,7 @@ class GlobalQueueV2 {
     
     console.log(`🔒 ABSOLUTE FAIRNESS: Selected first ${playersNeeded} eligible players by queue position`);
     selectedPlayers.forEach((player, index) => {
-      console.log(`🔒   ${index + 1}. ${player.name} (pos: ${player.queuePosition ?? 'undefined'}, level: ${player.level})`);
+      console.log(`🔒   ${index + 1}. ${player.name} (pos: ${player.queuePosition ?? 'undefined'}, level: ${player.level}, id: ${player.id})`);
     });
     
     // 🎯 SKILL OPTIMIZATION: Only optimize team arrangement, not player selection
@@ -2429,7 +2471,7 @@ function CourtAssignmentInterface({
       opFee: player.opFee,
       status: player.status,
       waitTimeMinutes,
-      queuePosition: player.queuePosition ?? undefined,
+      queuePosition: player.queuePosition ?? null, // CRITICAL: Include queue position for fairness
       lastGameEndTime: timestamps.lastGameEnd
     };
   };
