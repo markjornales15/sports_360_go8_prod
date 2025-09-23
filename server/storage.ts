@@ -1,7 +1,7 @@
 import { type User, type InsertUser, type UpdateUser, type ResetPassword, type Booking, type InsertBooking, type OpenPlayPlayer, type InsertOpenPlayPlayer, type RegisteredPlayer, type InsertRegisteredPlayer, type UpdateRegisteredPlayer, type PlayerRegistration, type InsertPlayerRegistration, users, bookings, openPlayPlayers, registeredPlayers, playerRegistrations } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq, max } from "drizzle-orm";
+import { eq, max, sql } from "drizzle-orm";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -258,8 +258,12 @@ export class DatabaseStorage implements IStorage {
         createdBy: openPlayPlayers.createdBy,
         lastUpdatedBy: openPlayPlayers.lastUpdatedBy,
         updatedDate: openPlayPlayers.updatedDate,
-        // Profile picture data from registered players
-        profilePictureUrl: registeredPlayers.profilePictureUrl,
+        // Profile picture data from registered players - convert to API URL
+        profilePictureUrl: sql<string>`CASE 
+          WHEN ${registeredPlayers.profilePictureUrl} IS NOT NULL 
+          THEN CONCAT('/api/objects/uploads/', SUBSTRING(${registeredPlayers.profilePictureUrl} FROM '[^/]*$'))
+          ELSE NULL 
+        END`,
       })
       .from(openPlayPlayers)
       .leftJoin(registeredPlayers, eq(openPlayPlayers.registeredPlayerId, registeredPlayers.id))

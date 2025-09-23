@@ -400,6 +400,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Serve profile pictures and uploaded objects using existing ObjectStorageService
+  app.get("/api/objects/:bucket/:id", async (req, res) => {
+    try {
+      const { bucket, id } = req.params;
+      
+      // Security: Only allow uploads bucket for now
+      if (bucket !== 'uploads') {
+        return res.status(404).json({ error: "Bucket not found" });
+      }
+      
+      // Use existing ObjectStorageService to get the file
+      const objectStorageService = new ObjectStorageService();
+      
+      // Construct object path that matches the existing system
+      const objectPath = `/objects/${bucket}/${id}`;
+      
+      try {
+        const file = await objectStorageService.getObjectEntityFile(objectPath);
+        await objectStorageService.downloadObject(file, res, 3600); // Cache for 1 hour
+      } catch (error: any) {
+        if (error?.name === 'ObjectNotFoundError') {
+          return res.status(404).json({ error: "File not found" });
+        }
+        throw error;
+      }
+        
+    } catch (error) {
+      console.error('Error serving object:', error);
+      if (!res.headersSent) {
+        res.status(500).json({ error: "Failed to serve file" });
+      }
+    }
+  });
+
   app.get("/api/open-play-players/:id", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;

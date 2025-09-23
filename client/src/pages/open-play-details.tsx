@@ -144,6 +144,13 @@ function OpenPlayDetailsContent() {
       players.forEach(player => {
         console.log(`  - ${player.playerName}: ${player.profilePictureUrl || 'NO URL'}`);
       });
+      
+      // Specific debugging for Queue Management Ready players
+      const readyPlayers = players.filter(p => p.status === "Ready");
+      console.log("📋 Queue Management Ready players:");
+      readyPlayers.forEach(player => {
+        console.log(`  - Ready ${player.playerName}: profilePictureUrl = "${player.profilePictureUrl || 'UNDEFINED/NULL'}"`);
+      });
     }
   }, [players]);
 
@@ -3052,6 +3059,8 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayerWithProf
                             <AvatarImage 
                               src={player.profilePictureUrl || ""} 
                               alt={`${player.playerName} profile picture`}
+                              onLoad={() => console.log(`✅ QUEUE: Image loaded for ${player.playerName}: ${player.profilePictureUrl}`)}
+                              onError={() => console.log(`🔴 QUEUE: Image failed for ${player.playerName}: ${player.profilePictureUrl}`)}
                             />
                             <AvatarFallback className="bg-green-100 text-green-600 text-xs">
                               {getInitials(player.playerName)}
