@@ -133,13 +133,19 @@ function OpenPlayDetailsContent() {
   const { data: players = [], isLoading: isLoadingPlayers } = useQuery<OpenPlayPlayerWithProfile[]>({
     queryKey: ["/api/open-play-players/booking", bookingId],
     enabled: !!bookingId,
-    onSuccess: (data) => {
+    staleTime: 0, // Always fetch fresh data
+    refetchOnWindowFocus: true, // Refetch when window gains focus
+  });
+
+  // Debug: Log player data when it changes
+  useEffect(() => {
+    if (players.length > 0) {
       console.log("🖼️ Frontend received player data:");
-      data.forEach(player => {
+      players.forEach(player => {
         console.log(`  - ${player.playerName}: ${player.profilePictureUrl || 'NO URL'}`);
       });
     }
-  });
+  }, [players]);
 
   // Add player form
   const addPlayerForm = useForm<InsertOpenPlayPlayer>({
@@ -3045,12 +3051,12 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayerWithProf
                       >
                         <div className="flex items-center space-x-2">
                           <Avatar className="h-6 w-6">
-                            {player.profilePictureUrl && (
-                              <AvatarImage 
-                                src={player.profilePictureUrl} 
-                                alt={`${player.playerName} profile picture`}
-                              />
-                            )}
+                            <AvatarImage 
+                              src={player.profilePictureUrl || ""} 
+                              alt={`${player.playerName} profile picture`}
+                              onError={() => console.log(`🔴 Image failed to load for ${player.playerName}: ${player.profilePictureUrl}`)}
+                              onLoad={() => console.log(`✅ Image loaded for ${player.playerName}: ${player.profilePictureUrl}`)}
+                            />
                             <AvatarFallback className="bg-green-100 text-green-600 text-xs">
                               {getInitials(player.playerName)}
                             </AvatarFallback>
