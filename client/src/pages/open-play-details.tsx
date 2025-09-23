@@ -1569,7 +1569,6 @@ function OpenPlayDetailsContent() {
 
                       // Track status change with NEW timestamp (so they go to end of queue)
                       const now = new Date();
-                      trackPlayerStatusChange(player.id, "Ready", player.status);
                       console.log(`Status change: ${player.playerName} ${player.status} → Ready with NEW timestamp ${now.toISOString()}`);
                       console.log(`Queue position: ${player.playerName} placed at position ${restoredQueuePosition} (end of queue)`);
                       
@@ -1769,7 +1768,18 @@ function OpenPlayDetailsContent() {
                             size="sm" 
                             variant="outline"
                             className="text-xs"
-                            onClick={() => handleAutoMatch(court)}
+                            onClick={async () => {
+                              try {
+                                await handleAutoMatch(court);
+                              } catch (error) {
+                                console.error("Auto Match error:", error);
+                                toast({
+                                  title: "Auto Match Error",
+                                  description: "Failed to process auto match request.",
+                                  variant: "destructive",
+                                });
+                              }
+                            }}
                             data-testid={`button-auto-match-${court.toLowerCase().replace(' ', '-')}`}
                           >
                             Auto Match
@@ -2162,13 +2172,9 @@ class GlobalQueueV2 {
   ): PlayerForMatching[] | null {
     const playersNeeded = 4 - existingPlayers.length;
     
+    console.log(`Auto Match: ${readyQueue.length} players available, need ${playersNeeded} for court`);
+    
     if (playersNeeded <= 0) return [];
-    if (readyQueue.length < playersNeeded) return null;
-    
-    // Simplified fairness: Use all ready players but prioritize by games played in scoring
-    // This ensures Auto Match doesn't fail but still promotes fairness
-    console.log(`Auto Match: ${readyQueue.length} players available, need ${playersNeeded}`);
-    
     if (readyQueue.length < playersNeeded) {
       console.log(`Not enough players: ${readyQueue.length} available, need ${playersNeeded}`);
       return null;
@@ -2259,11 +2265,13 @@ class GlobalQueueV2 {
 function CourtAssignmentInterface({ 
   courts, 
   readyPlayers = [],
-  onPlayerStatusUpdate 
+  onPlayerStatusUpdate,
+  bookingId 
 }: { 
   courts: string[];
   readyPlayers?: OpenPlayPlayer[];
   onPlayerStatusUpdate?: (playerId: string, newStatus: string) => Promise<void>;
+  bookingId: string;
 }) {
   const [courtAssignments, setCourtAssignments] = useState<{[key: string]: any[]}>({});
   const [dragOver, setDragOver] = useState<string | null>(null);
@@ -2325,12 +2333,23 @@ function CourtAssignmentInterface({
     });
   };
 
-  const handleAutoMatch = (courtName: string) => {
+  const handleAutoMatch = async (courtName: string) => {
     try {
+      // 🔥 CRITICAL FIX: Get fresh current player data instead of using stale props
+      console.log("🚀 Auto Match: Fetching fresh player data...");
+      
+      // Fetch current players to ensure we have up-to-date data after games end
+      const currentPlayers = await queryClient.fetchQuery({
+        queryKey: ["/api/open-play-players/booking", bookingId],
+        staleTime: 0
+      }) as OpenPlayPlayer[];
+      
+      // Filter for current Ready players with fresh data
+      const currentReadyPlayers = currentPlayers.filter(p => p.status === 'Ready');
+      console.log(`🎯 Auto Match: Found ${currentReadyPlayers.length} Ready players in fresh data`);
+      
       // Convert ready players to matching format
-      const matchingReadyPlayers = readyPlayers
-        .filter(p => p.status === 'Ready')
-        .map(convertToMatchingFormat);
+      const matchingReadyPlayers = currentReadyPlayers.map(convertToMatchingFormat);
 
       // Get existing players on this court
       const existingPlayersOnCourt = (courtAssignments[courtName] || [])
@@ -2583,7 +2602,18 @@ function CourtAssignmentInterface({
                     <Button 
                       size="sm" 
                       variant="outline"
-                      onClick={() => handleAutoMatch(court)}
+                      onClick={async () => {
+                        try {
+                          await handleAutoMatch(court);
+                        } catch (error) {
+                          console.error("Auto Match error:", error);
+                          toast({
+                            title: "Auto Match Error", 
+                            description: "Failed to process auto match request.",
+                            variant: "destructive",
+                          });
+                        }
+                      }}
                       data-testid={`button-auto-match-${court}`}
                       className="bg-blue-50 text-blue-700 hover:bg-blue-100"
                     >
