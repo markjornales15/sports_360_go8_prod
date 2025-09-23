@@ -2214,7 +2214,7 @@ class GlobalQueueV2 {
         for (const match of possibleMatches.slice(0, 3)) { // Top 3 team combinations
           const score = this.rateMatch(match, readyQueue);
           
-          if (score < bestScore && match.balanceScore <= 2) { // Accept reasonable balance
+          if (score < bestScore && match.balanceScore <= 5) { // Relaxed balance requirement
             bestScore = score;
             bestMatch = match;
           }
