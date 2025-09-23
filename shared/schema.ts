@@ -186,7 +186,9 @@ const baseInsertOpenPlayPlayerSchema = createInsertSchema(openPlayPlayers).omit(
 export const insertOpenPlayPlayerSchema = baseInsertOpenPlayPlayerSchema;
 
 // Partial schema for updates
-export const updateOpenPlayPlayerSchema = baseInsertOpenPlayPlayerSchema.partial();
+export const updateOpenPlayPlayerSchema = baseInsertOpenPlayPlayerSchema.partial().extend({
+  queueDateTime: z.string().datetime().optional(), // Allow queueDateTime updates for queue management
+});
 
 // Helper function for time conversion
 function timeToMinutes(time: string): number {

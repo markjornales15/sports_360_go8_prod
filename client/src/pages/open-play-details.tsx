@@ -1323,11 +1323,19 @@ function OpenPlayDetailsContent() {
             const playersByStatus = {
               Ready: players.filter(p => p.status === "Ready")
                             .sort((a, b) => {
-                              // 🎯 QUEUE ORDER: Sort by queueDateTime to maintain proper queue rotation
-                              // New players go to end, players returning from games go to end
+                              // 🎯 QUEUE ORDER: Sort by queueDateTime with proper tie-breaking
                               const timeA = new Date(a.queueDateTime || a.createdAt || 0).getTime();
                               const timeB = new Date(b.queueDateTime || b.createdAt || 0).getTime();
-                              return timeA - timeB;
+                              
+                              if (timeA !== timeB) return timeA - timeB;
+                              
+                              // Tie-breaker 1: Fall back to createdAt
+                              const createdA = new Date(a.createdAt || 0).getTime();
+                              const createdB = new Date(b.createdAt || 0).getTime();
+                              if (createdA !== createdB) return createdA - createdB;
+                              
+                              // Tie-breaker 2: Fall back to ID for deterministic ordering
+                              return a.id.localeCompare(b.id);
                             }),
               Resting: players.filter(p => p.status === "Resting"), 
               Waitlist: players.filter(p => p.status === "Waitlist"),
@@ -1610,12 +1618,16 @@ function OpenPlayDetailsContent() {
                       const playerQueuePosition = nextQueuePosition + index;
                       console.log(`🔄 Queue positioning: ${player.playerName} → position ${playerQueuePosition} (end of queue)`);
                       
+                      // 🎯 UNIQUE TIMESTAMPS: Add index-based delay to ensure unique queueDateTime values
+                      const baseTime = new Date();
+                      const uniqueTime = new Date(baseTime.getTime() + (index * 100)); // Add 100ms per player
+                      
                       const updateData = {
                         gamesPlayed: (player.gamesPlayed || 0) + 1,
                         status: "Ready",
                         queuePosition: playerQueuePosition,
                         courtAssignment: undefined, // Clear court assignment (sets to null in DB)
-                        queueDateTime: new Date().toISOString() // 🎯 KEY FIX: Set current time to place at end of queue
+                        queueDateTime: uniqueTime.toISOString() // 🎯 KEY FIX: Unique timestamp to place at end of queue
                       };
 
                       // Track status change with NEW timestamp (so they go to end of queue)
@@ -2782,11 +2794,19 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayer[] }) {
   const playersByStatus = {
     Ready: players.filter(p => p.status === "Ready")
                   .sort((a, b) => {
-                    // 🎯 QUEUE ORDER: Sort by queueDateTime to maintain proper queue rotation
-                    // New players go to end, players returning from games go to end
+                    // 🎯 QUEUE ORDER: Sort by queueDateTime with proper tie-breaking
                     const timeA = new Date(a.queueDateTime || a.createdAt || 0).getTime();
                     const timeB = new Date(b.queueDateTime || b.createdAt || 0).getTime();
-                    return timeA - timeB;
+                    
+                    if (timeA !== timeB) return timeA - timeB;
+                    
+                    // Tie-breaker 1: Fall back to createdAt
+                    const createdA = new Date(a.createdAt || 0).getTime();
+                    const createdB = new Date(b.createdAt || 0).getTime();
+                    if (createdA !== createdB) return createdA - createdB;
+                    
+                    // Tie-breaker 2: Fall back to ID for deterministic ordering
+                    return a.id.localeCompare(b.id);
                   }),
     Resting: players.filter(p => p.status === "Resting"),
     Waitlist: players.filter(p => p.status === "Waitlist"),
