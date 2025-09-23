@@ -2025,152 +2025,8 @@ class GlobalQueueV2 {
     return results.sort((a, b) => a.balanceScore - b.balanceScore);
   }
 
-  private isSymmetricMix(teamA: PlayerForMatching[], teamB: PlayerForMatching[]): boolean {
-    const getTeamLevelSignature = (team: PlayerForMatching[]): string => {
-      return team.map(p => p.level.charAt(0)).sort().join('');
-    };
-    
-    return getTeamLevelSignature(teamA) === getTeamLevelSignature(teamB);
-  }
 
-  private hasRecentPartnership(player1: PlayerForMatching, player2: PlayerForMatching): boolean {
-    // TODO: Implement recent partnership tracking
-    // For now, return false - this would need game history storage
-    return false;
-  }
 
-  private shouldAvoidBackToBack(player: PlayerForMatching, readyQueue: PlayerForMatching[]): boolean {
-    // Avoid back-to-back games if player recently played and others are waiting
-    return player.gamesPlayed > 0 && readyQueue.length > 4;
-  }
-
-  private rateMatch(match: MatchResult, readyQueue: PlayerForMatching[]): number {
-    let score = 0;
-    
-    // Primary: Balance (lower balance score is better)
-    score += match.balanceScore * 10;
-    
-    // Bonus for symmetric mixes (A+I vs A+I, I+B vs I+B, etc.)
-    if (this.isSymmetricMix(match.teamA, match.teamB)) {
-      score -= 5;
-    }
-    
-    // Enhanced fairness scoring with core invariants
-    const allPlayers = [...match.teamA, ...match.teamB];
-    
-    // Core Invariant 1: Strict rotation - no second games before everyone gets first
-    const hasSecondGameBeforeAllFirstGames = this.violatesStrictRotation(allPlayers, readyQueue);
-    if (hasSecondGameBeforeAllFirstGames) {
-      score += 50; // Heavy penalty for violating core fairness
-    }
-    
-    // Core Invariant 2: Wait time fairness
-    score += this.calculateWaitTimePenalty(allPlayers);
-    
-    // Core Invariant 3: Games played fairness with exponential penalty
-    score += this.calculateGamesPlayedPenalty(allPlayers, readyQueue);
-    
-    // Penalty for back-to-back players when others are waiting
-    allPlayers.forEach(player => {
-      if (this.shouldAvoidBackToBack(player, readyQueue)) {
-        score += 8;
-      }
-    });
-    
-    // Enhanced bonus for new players
-    allPlayers.forEach(player => {
-      if (player.gamesPlayed === 0) score -= 5; // Increased bonus for first-time players
-      else if (player.gamesPlayed === 1) score -= 3;
-      else if (player.gamesPlayed === 2) score -= 1;
-    });
-    
-    return score;
-  }
-
-  // Core Invariant Testing Method 1: Strict Rotation Enforcement
-  private violatesStrictRotation(selectedPlayers: PlayerForMatching[], readyQueue: PlayerForMatching[]): boolean {
-    // Check if any selected player has more games than ANY waiting player with 0 games
-    const maxGamesInSelection = Math.max(...selectedPlayers.map(p => p.gamesPlayed));
-    const hasWaitingFirstTimers = readyQueue.some(p => p.gamesPlayed === 0);
-    
-    return maxGamesInSelection > 0 && hasWaitingFirstTimers;
-  }
-
-  // Core Invariant Testing Method 2: Wait Time Fairness
-  private calculateWaitTimePenalty(players: PlayerForMatching[]): number {
-    let penalty = 0;
-    
-    players.forEach(player => {
-      const waitTime = player.waitTimeMinutes || 0;
-      
-      // Exponential bonus for longer wait times
-      if (waitTime > 60) penalty -= 10; // 1+ hour wait
-      else if (waitTime > 30) penalty -= 5; // 30+ minutes wait
-      else if (waitTime > 15) penalty -= 2; // 15+ minutes wait
-    });
-    
-    return penalty;
-  }
-
-  // Core Invariant Testing Method 3: Games Played Fairness
-  private calculateGamesPlayedPenalty(selectedPlayers: PlayerForMatching[], allPlayers: PlayerForMatching[]): number {
-    const avgGamesPlayed = allPlayers.reduce((sum, p) => sum + p.gamesPlayed, 0) / allPlayers.length;
-    let penalty = 0;
-    
-    selectedPlayers.forEach(player => {
-      const deviation = player.gamesPlayed - avgGamesPlayed;
-      
-      // Exponential penalty for players above average
-      if (deviation > 1) penalty += Math.pow(deviation, 2) * 3;
-      else if (deviation > 0) penalty += deviation * 2;
-      
-      // Bonus for players below average
-      if (deviation < -1) penalty -= Math.abs(deviation) * 2;
-      else if (deviation < 0) penalty -= Math.abs(deviation);
-    });
-    
-    return penalty;
-  }
-
-  // Comprehensive Core Invariants Testing Framework
-  public validateFairnessInvariants(
-    selectedPlayers: PlayerForMatching[], 
-    allPlayers: PlayerForMatching[]
-  ): FairnessValidationResult {
-    const violations: string[] = [];
-    const warnings: string[] = [];
-    
-    // Invariant 1: Strict Rotation - No second games before everyone gets first
-    const strictRotationViolation = this.checkStrictRotationInvariant(selectedPlayers, allPlayers);
-    if (strictRotationViolation) {
-      violations.push(strictRotationViolation);
-    }
-    
-    // Invariant 2: Skill Balance - Teams must be reasonably balanced
-    const skillBalanceViolation = this.checkSkillBalanceInvariant(selectedPlayers);
-    if (skillBalanceViolation) {
-      violations.push(skillBalanceViolation);
-    }
-    
-    // Invariant 3: Games Played Variance - Distribution should be fair
-    const gamesPlayedWarning = this.checkGamesPlayedVariance(selectedPlayers, allPlayers);
-    if (gamesPlayedWarning) {
-      warnings.push(gamesPlayedWarning);
-    }
-    
-    // Invariant 4: Wait Time Fairness - Long waiters should get priority
-    const waitTimeWarning = this.checkWaitTimeFairness(selectedPlayers, allPlayers);
-    if (waitTimeWarning) {
-      warnings.push(waitTimeWarning);
-    }
-    
-    return {
-      isValid: violations.length === 0,
-      violations,
-      warnings,
-      fairnessScore: this.calculateOverallFairnessScore(selectedPlayers, allPlayers)
-    };
-  }
 
   private checkStrictRotationInvariant(selectedPlayers: PlayerForMatching[], allPlayers: PlayerForMatching[]): string | null {
     const maxGamesSelected = Math.max(...selectedPlayers.map(p => p.gamesPlayed));
@@ -2244,163 +2100,140 @@ class GlobalQueueV2 {
   ): PlayerForMatching[] | null {
     const playersNeeded = 4 - existingPlayers.length;
     
-    console.log(`🔧 GlobalQueueV2.autoMatch(): ${readyQueue.length} players available, need ${playersNeeded} for court`);
-    
-    // 🔒 CRITICAL FIX: Ensure strict queue position sorting before processing
-    // Sort by queuePosition ascending to guarantee "first come, first play" 
-    const strictSortedQueue = [...readyQueue].sort((a, b) => {
-      const posA = Number(a.queuePosition); // Coerce to number for safe comparison
-      const posB = Number(b.queuePosition);
-      
-      // Both have valid positions - sort by queue position ascending
-      if (!isNaN(posA) && !isNaN(posB)) {
-        if (posA !== posB) return posA - posB;
-        // Tie-breaker: use player name for stable sorting
-        return a.name.localeCompare(b.name);
-      }
-      
-      // Only A has valid position (A comes first)
-      if (!isNaN(posA)) return -1;
-      
-      // Only B has valid position (B comes first)  
-      if (!isNaN(posB)) return 1;
-      
-      // Neither has valid position - sort by name for stability
-      return a.name.localeCompare(b.name);
-    });
-    
-    // 🐛 CRITICAL DEBUG: Log detailed queue state to understand the discrepancy
-    console.log(`🔍 DETAILED QUEUE DEBUG:`);
-    console.log(`🔍 Original order vs Queue Position sorted order:`);
-    console.log(`🔍 ORIGINAL first 10 players received by algorithm:`);
-    readyQueue.slice(0, 10).forEach((player, index) => {
-      console.log(`🔍   ${index + 1}. ${player.name} (queuePos: ${player.queuePosition ?? 'undefined'}, level: ${player.level})`);
-    });
-    console.log(`🔍 SORTED first 10 players (by queue position):`);
-    strictSortedQueue.slice(0, 10).forEach((player, index) => {
-      console.log(`🔍   ${index + 1}. ${player.name} (queuePos: ${player.queuePosition ?? 'undefined'}, level: ${player.level})`);
-    });
+    console.log(`🎯 HEAD WINDOW ALGORITHM: ${readyQueue.length} ready players, ${this.numberOfCourts} courts, need ${playersNeeded} for this court`);
     
     if (playersNeeded <= 0) {
-      console.log(`🔧 Returning empty array - no players needed (${playersNeeded} <= 0)`);
+      console.log(`✅ Court already full - no players needed`);
       return [];
     }
     
-    if (strictSortedQueue.length < playersNeeded) {
-      console.error(`🔧 INSUFFICIENT PLAYERS: ${strictSortedQueue.length} available, need ${playersNeeded}`);
+    if (readyQueue.length < playersNeeded) {
+      console.error(`❌ INSUFFICIENT PLAYERS: ${readyQueue.length} available, need ${playersNeeded}`);
       return null;
     }
     
-    // 🔒 ABSOLUTE QUEUE FAIRNESS: Use sorted queue to ensure "first come, first play"
-    // Skill balancing only affects team arrangement (which players on Team A vs Team B)
-    
-    const eligiblePlayers = this.filterEligiblePlayersWithBackToBack(strictSortedQueue);
-    
-    // 🐛 DEBUG: Check if filtering changed anything
-    if (eligiblePlayers.length !== strictSortedQueue.length) {
-      console.log(`🚫 FILTERING APPLIED: ${strictSortedQueue.length} → ${eligiblePlayers.length} players`);
-      console.log(`🚫 Filtered out:`, strictSortedQueue.filter(p => !eligiblePlayers.includes(p)).map(p => p.name));
-    } else {
-      console.log(`🚫 NO FILTERING: All ${strictSortedQueue.length} players remain eligible`);
-    }
-    
-    if (eligiblePlayers.length < playersNeeded) {
-      console.log(`🔄 FALLBACK: Insufficient eligible players (${eligiblePlayers.length}), using strict queue order`);
-      return strictSortedQueue.slice(0, playersNeeded);
-    }
-    
-    // STRICT SELECTION: Always take the first N eligible players - no exceptions
-    const selectedPlayers = eligiblePlayers.slice(0, playersNeeded);
-    
-    console.log(`🔒 ABSOLUTE FAIRNESS: Selected first ${playersNeeded} eligible players by queue position`);
-    selectedPlayers.forEach((player, index) => {
-      console.log(`🔒   ${index + 1}. ${player.name} (pos: ${player.queuePosition ?? 'undefined'}, level: ${player.level}, id: ${player.id})`);
+    // Step 1: Sort by queue position (FCFS baseline)
+    const sortedQueue = [...readyQueue].sort((a, b) => {
+      const posA = Number(a.queuePosition) || 0;
+      const posB = Number(b.queuePosition) || 0;
+      if (posA !== posB) return posA - posB;
+      return a.name.localeCompare(b.name); // Stable tie-breaker
     });
     
-    // 🎯 SKILL OPTIMIZATION: Only optimize team arrangement, not player selection
-    if (selectedPlayers.length === 4 && existingPlayers.length === 0) {
-      const optimizedTeams = this.optimizeTeamArrangement(selectedPlayers);
-      if (optimizedTeams) {
-        console.log(`⚖️ TEAM OPTIMIZATION: Arranged as ${optimizedTeams.teamA.map(p => p.name).join('+')} vs ${optimizedTeams.teamB.map(p => p.name).join('+')}`);
-        return [...optimizedTeams.teamA, ...optimizedTeams.teamB];
+    // Step 2: Calculate head window size = ready players / number of courts
+    const headWindowSize = Math.ceil(readyQueue.length / this.numberOfCourts);
+    const headWindow = sortedQueue.slice(0, headWindowSize);
+    
+    console.log(`📊 HEAD WINDOW: Taking first ${headWindowSize} players (${readyQueue.length} ready ÷ ${this.numberOfCourts} courts)`);
+    console.log(`📊 Window players: ${headWindow.map(p => `${p.name}(${p.level[0]})`).join(', ')}`);
+    
+    // Step 3: FCFS within window - if window has enough players, take first N
+    if (headWindow.length >= playersNeeded) {
+      const fcfsSelection = headWindow.slice(0, playersNeeded);
+      console.log(`✅ FCFS SELECTION: ${fcfsSelection.map(p => `${p.name}(${p.level[0]})`).join(', ')}`);
+      
+      // Step 4: Optimize team arrangement for full games (4 players)
+      if (fcfsSelection.length === 4 && existingPlayers.length === 0) {
+        const optimizedTeams = this.optimizeTeamBalance(fcfsSelection);
+        if (optimizedTeams) {
+          console.log(`⚖️ TEAM BALANCE: ${optimizedTeams.teamA.map(p => `${p.name}(${p.level[0]})`).join('+')} vs ${optimizedTeams.teamB.map(p => `${p.name}(${p.level[0]})`).join('+')}`);
+          return [...optimizedTeams.teamA, ...optimizedTeams.teamB];
+        }
       }
+      
+      return fcfsSelection;
     }
     
-    console.log(`✅ FINAL SELECTION: ${selectedPlayers.map(p => `${p.name}(${p.level})`).join(', ')}`);
-    return selectedPlayers;
+    // Fallback: Use all window players if not enough
+    console.log(`⚠️ WINDOW TOO SMALL: Using all ${headWindow.length} window players`);
+    return headWindow;
   }
   
-  private filterEligiblePlayersWithBackToBack(players: PlayerForMatching[]): PlayerForMatching[] {
-    // TODO: Implement back-to-back rule when we have lastGameEndTime metadata
-    // For now, return all players but log the intent
-    console.log(`🚫 BACK-TO-BACK CHECK: No filtering applied yet (needs lastGameEndTime metadata)`);
-    return players;
-  }
-  
-  private optimizeTeamArrangement(fourPlayers: PlayerForMatching[]): { teamA: PlayerForMatching[], teamB: PlayerForMatching[] } | null {
+  private optimizeTeamBalance(fourPlayers: PlayerForMatching[]): { teamA: PlayerForMatching[], teamB: PlayerForMatching[] } | null {
     if (fourPlayers.length !== 4) return null;
     
-    const teamCombinations = this.generateTeamCombinations(fourPlayers);
+    // Get all possible team combinations (3 ways to split 4 players into 2 teams of 2)
+    const combinations = [
+      { teamA: [fourPlayers[0], fourPlayers[1]], teamB: [fourPlayers[2], fourPlayers[3]] },
+      { teamA: [fourPlayers[0], fourPlayers[2]], teamB: [fourPlayers[1], fourPlayers[3]] },
+      { teamA: [fourPlayers[0], fourPlayers[3]], teamB: [fourPlayers[1], fourPlayers[2]] }
+    ];
     
-    if (teamCombinations.length === 0) {
-      console.log(`⚖️ NO TEAM ARRANGEMENTS: Returning players in order`);
-      return { teamA: fourPlayers.slice(0, 2), teamB: fourPlayers.slice(2, 4) };
-    }
+    let bestCombination = combinations[0];
+    let bestScore = this.scoreTeamCombination(bestCombination);
     
-    let bestArrangement = teamCombinations[0];
-    let bestScore = this.calculateTeamArrangementScore(bestArrangement);
-    
-    console.log(`⚖️ EVALUATING TEAM ARRANGEMENTS:`);
-    for (const arrangement of teamCombinations.slice(0, 3)) { // Limit for performance
-      const score = this.calculateTeamArrangementScore(arrangement);
-      console.log(`⚖️   ${arrangement.teamA.map(p => p.level[0]).join('')} vs ${arrangement.teamB.map(p => p.level[0]).join('')}: score ${score}`);
+    console.log(`🔍 EVALUATING TEAM COMBINATIONS:`);
+    combinations.forEach((combo, index) => {
+      const score = this.scoreTeamCombination(combo);
+      const queueSum = [...combo.teamA, ...combo.teamB].reduce((sum, p) => sum + (Number(p.queuePosition) || 0), 0);
+      const teamALevels = combo.teamA.map(p => p.level[0]).join('');
+      const teamBLevels = combo.teamB.map(p => p.level[0]).join('');
+      console.log(`🔍   Option ${index + 1}: ${teamALevels} vs ${teamBLevels} (score: ${score}, queueSum: ${queueSum})`);
       
-      if (score < bestScore) {
+      // FCFS tie-breaking: if scores are equal, prefer lower queue position sum
+      const shouldSelect = score < bestScore || 
+        (score === bestScore && queueSum < [...bestCombination.teamA, ...bestCombination.teamB].reduce((sum, p) => sum + (Number(p.queuePosition) || 0), 0));
+      
+      if (shouldSelect) {
         bestScore = score;
-        bestArrangement = arrangement;
+        bestCombination = combo;
+        if (score === this.scoreTeamCombination(bestCombination) && score !== 0) {
+          console.log(`🔄 FCFS TIE-BREAK: Selected due to lower queue positions`);
+        }
       }
-    }
+    });
     
-    return bestArrangement;
+    return bestCombination;
   }
   
-  private calculateTeamArrangementScore(arrangement: MatchResult): number {
-    const teamALevels = arrangement.teamA.map(p => p.level).sort();
-    const teamBLevels = arrangement.teamB.map(p => p.level).sort();
+  private scoreTeamCombination(combination: { teamA: PlayerForMatching[], teamB: PlayerForMatching[] }): number {
+    const teamASkill = this.getTeamSkillSum(combination.teamA);
+    const teamBSkill = this.getTeamSkillSum(combination.teamB);
+    const skillDelta = Math.abs(teamASkill - teamBSkill);
     
-    // Start with skill balance score
-    const teamASkill = this.getTeamSkillSum(arrangement.teamA);
-    const teamBSkill = this.getTeamSkillSum(arrangement.teamB);
-    let score = Math.abs(teamASkill - teamBSkill) * 10;
+    const teamALevels = combination.teamA.map(p => p.level).sort();
+    const teamBLevels = combination.teamB.map(p => p.level).sort();
     
-    // Apply user's preference bonuses
-    // Same level teams (AAAA, IIII, BBBB) - strongest preference
-    if (this.isSameLevel(teamALevels) && this.isSameLevel(teamBLevels)) {
-      score -= 50;
-      console.log(`🎯 SAME-LEVEL BONUS: ${teamALevels.join('')} vs ${teamBLevels.join('')}`);
+    let score = skillDelta; // Base score is skill difference
+    
+    // Preferred arrangements (lower score = better)
+    // Priority 1: Same level teams (AAAA, IIII, BBBB)
+    if (this.isSameLevelTeams(teamALevels, teamBLevels)) {
+      score -= 10; // Strong preference
+      console.log(`🎯 SAME LEVEL TEAMS: ${teamALevels.join('')} vs ${teamBLevels.join('')}`);
     }
-    // Balanced mixed teams (A+I vs A+I, I+B vs I+B) - good preference  
-    else if (this.isBalancedMix(teamALevels, teamBLevels)) {
-      score -= 30;
-      console.log(`🎯 BALANCED-MIX BONUS: ${teamALevels.join('')} vs ${teamBLevels.join('')}`);
+    // Priority 2: Symmetric mixed teams (A+I vs A+I, I+B vs I+B, A+B vs A+B)
+    else if (this.isSymmetricMix(teamALevels, teamBLevels)) {
+      score -= 5; // Moderate preference
+      console.log(`⚖️ SYMMETRIC MIX: ${teamALevels.join('')} vs ${teamBLevels.join('')}`);
     }
-    // A+B vs A+B (last resort) gets no bonus but isn't penalized
+    
+    // Skill balance constraints: prefer delta 0, allow delta 1, use delta 5 only if stalled
+    if (skillDelta === 0) {
+      score -= 3; // Perfect balance bonus
+    } else if (skillDelta === 1) {
+      score -= 1; // Acceptable balance
+    } else if (skillDelta >= 5) {
+      score += 10; // Penalty for large imbalance (only if play would stall)
+    }
     
     return score;
   }
   
-  
-  
-  private isSameLevel(levels: string[]): boolean {
-    return levels.every(level => level === levels[0]);
+  private isSameLevelTeams(teamA: string[], teamB: string[]): boolean {
+    const isSameA = teamA.every(level => level === teamA[0]);
+    const isSameB = teamB.every(level => level === teamB[0]);
+    return isSameA && isSameB;
   }
   
-  private isBalancedMix(teamA: string[], teamB: string[]): boolean {
+  
+  
+  private isSymmetricMix(teamA: string[], teamB: string[]): boolean {
     const aStr = teamA.join('');
     const bStr = teamB.join('');
     
-    // Check for A+I vs A+I or I+B vs I+B patterns
-    return (aStr === bStr) && !this.isSameLevel(teamA);
+    // Check if both teams have identical composition (A+I vs A+I, I+B vs I+B, A+B vs A+B)
+    return aStr === bStr;
   }
   
   private getTeamSkillSum(team: PlayerForMatching[]): number {
@@ -2616,37 +2449,13 @@ function CourtAssignmentInterface({
         return;
       }
 
-      // Run comprehensive fairness validation on the selected match
-      const fairnessValidation = queueEngine.validateFairnessInvariants(
-        selectedPlayers,
-        matchingReadyPlayers
-      );
-      
-      console.log(`=== FAIRNESS VALIDATION for ${courtName} ===`);
+      // Simple validation: just log the selected players  
+      console.log(`✅ HEAD WINDOW MATCH for ${courtName}:`);
       console.log(`Selected Players:`, selectedPlayers.map(p => ({ 
         name: p.name, 
-        gamesPlayed: p.gamesPlayed, 
         level: p.level,
-        waitTimeMinutes: p.waitTimeMinutes 
+        queuePosition: p.queuePosition 
       })));
-      console.log(`Fairness Score: ${fairnessValidation.fairnessScore}/100`);
-      console.log(`Is Valid: ${fairnessValidation.isValid}`);
-      
-      // Log any violations or warnings with prominence
-      if (fairnessValidation.violations.length > 0) {
-        console.error(`🚨 FAIRNESS VIOLATIONS for ${courtName}:`, fairnessValidation.violations);
-        toast({
-          title: "Fairness Violation Detected",
-          description: `Auto Match for ${courtName} may not be optimal. Check console for details.`,
-          variant: "destructive",
-        });
-      }
-      if (fairnessValidation.warnings.length > 0) {
-        console.warn(`⚠️ FAIRNESS WARNINGS for ${courtName}:`, fairnessValidation.warnings);
-      }
-      
-      console.log(`Full Validation Result:`, fairnessValidation);
-      console.log(`=== END FAIRNESS VALIDATION ===`);
 
       // Add matched players to court
       setCourtAssignments(prev => ({
