@@ -2445,6 +2445,14 @@ function CourtAssignmentInterface({
       const selectedPlayers = queueEngine.autoMatch(matchingReadyPlayers, existingPlayersOnCourt);
       
       console.log(`🎯 AUTO MATCH RESULT for ${courtName}:`, selectedPlayers ? `SUCCESS - ${selectedPlayers.length} players selected` : "FAILED - null returned");
+      
+      // ✅ CRITICAL SAFEGUARD: Ensure we don't exceed court capacity
+      const maxPlayersWeCanAdd = 4 - existingPlayersOnCourt.length;
+      if (selectedPlayers && selectedPlayers.length > maxPlayersWeCanAdd) {
+        console.warn(`🛡️ SAFEGUARD: Auto Match selected ${selectedPlayers.length} players, but only ${maxPlayersWeCanAdd} spots available`);
+        console.warn(`🛡️ TRIMMING: Keeping only first ${maxPlayersWeCanAdd} players to prevent overflow`);
+        selectedPlayers.splice(maxPlayersWeCanAdd); // Trim excess players
+      }
 
       if (!selectedPlayers || selectedPlayers.length === 0) {
         console.error(`❌ AUTO MATCH FAILED for ${courtName}:`);
