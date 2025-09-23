@@ -1356,9 +1356,13 @@ function OpenPlayDetailsContent() {
                 const playerData = JSON.parse(e.dataTransfer.getData("text/plain"));
                 console.log(`Dropping player ${playerData.name} onto ${courtName}`);
                 
-                // Check if court already has 4 players
-                const playersOnCourt = players.filter(p => p.courtAssignment === courtName);
-                if (playersOnCourt.length >= 4) {
+                // 🔧 FIX: Check court capacity using fresh data to avoid state inconsistency
+                const playersOnCourtFromProps = players.filter(p => p.courtAssignment === courtName);
+                
+                console.log(`🏓 DRAG CHECK for ${courtName}: Found ${playersOnCourtFromProps.length} players currently assigned`);
+                console.log(`  - Assigned player IDs:`, playersOnCourtFromProps.map(p => p.id));
+                
+                if (playersOnCourtFromProps.length >= 4) {
                   toast({
                     title: "Court Full",
                     description: `${courtName} already has 4 players assigned.`,
@@ -2343,6 +2347,33 @@ function CourtAssignmentInterface({
         queryKey: ["/api/open-play-players/booking", bookingId],
         staleTime: 0
       }) as OpenPlayPlayer[];
+      
+      // 🐛 DEBUG: Check for state inconsistency bug
+      const playersOnCourtFromDB = currentPlayers.filter(p => p.courtAssignment === courtName);
+      const playersOnCourtFromState = courtAssignments[courtName] || [];
+      
+      console.log(`🔍 COURT STATE DEBUG for ${courtName}:`);
+      console.log(`  - DB shows ${playersOnCourtFromDB.length} players assigned to ${courtName}`);
+      console.log(`  - State shows ${playersOnCourtFromState.length} players assigned to ${courtName}`);
+      console.log(`  - DB player IDs:`, playersOnCourtFromDB.map(p => p.id));
+      console.log(`  - State player IDs:`, playersOnCourtFromState.map(p => p.id));
+      
+      // 🔧 FIX: Correct state inconsistency - handle DB>0/state=0 case (the actual bug)
+      if (playersOnCourtFromDB.length > 0 && playersOnCourtFromState.length === 0) {
+        console.log(`🧹 FIXING: Populating missing ${courtName} state with ${playersOnCourtFromDB.length} players from DB`);
+        setCourtAssignments(prev => ({
+          ...prev,
+          [courtName]: playersOnCourtFromDB
+        }));
+      }
+      // Also handle the opposite case for completeness
+      else if (playersOnCourtFromDB.length === 0 && playersOnCourtFromState.length > 0) {
+        console.log(`🧹 CLEANING: Removing stale players from ${courtName} state`);
+        setCourtAssignments(prev => ({
+          ...prev,
+          [courtName]: []
+        }));
+      }
       
       // Filter for current Ready players with fresh data
       const currentReadyPlayers = currentPlayers.filter(p => p.status === 'Ready');
