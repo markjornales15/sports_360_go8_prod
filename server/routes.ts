@@ -413,9 +413,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const validatedData = updateOpenPlayPlayerSchema.parse(req.body);
       
+      // Get current player to check booking context
+      const currentPlayer = await storage.getOpenPlayPlayer(id);
+      if (!currentPlayer) {
+        return res.status(404).json({ error: "Open play player not found" });
+      }
+      
+      // ✅ ENFORCE SERVER-SIDE INVARIANTS
+      let finalData = { ...validatedData };
+      
+      // Rule 1: Clear courtAssignment for non-active statuses
+      if (finalData.status && ["Ready", "Resting", "Waitlist", "End-Game"].includes(finalData.status)) {
+        finalData.courtAssignment = undefined;
+        console.log(`🛡️ SERVER INVARIANT: Clearing courtAssignment for ${finalData.status} player`);
+      }
+      
+      // Rule 2: Check court capacity for court assignments
+      if (finalData.courtAssignment && finalData.status && ["Picked", "In-Game"].includes(finalData.status)) {
+        // Count current active players on the target court (excluding current player)
+        const allPlayersOnBooking = await storage.getOpenPlayPlayersByBooking(currentPlayer.bookingId);
+        const activePlayersOnCourt = allPlayersOnBooking.filter(p => 
+          p.id !== id && // Exclude current player being updated
+          (p.status === "Picked" || p.status === "In-Game") && 
+          p.courtAssignment === finalData.courtAssignment
+        );
+        
+        console.log(`🛡️ SERVER VALIDATION: Court ${finalData.courtAssignment} has ${activePlayersOnCourt.length} active players`);
+        
+        if (activePlayersOnCourt.length >= 4) {
+          return res.status(400).json({ 
+            error: `Court ${finalData.courtAssignment} is full (4 players maximum)` 
+          });
+        }
+      }
+      
       // Add audit trail information for updates
       const updateDataWithAudit = {
-        ...validatedData,
+        ...finalData,
         lastUpdatedBy: (req as any).session.user.username,
         updatedDate: new Date(),
       };
@@ -426,6 +460,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       res.json(player);
     } catch (error) {
+      console.error("PUT /api/open-play-players/:id - error:", error);
       res.status(400).json({ error: "Invalid open play player data" });
     }
   });

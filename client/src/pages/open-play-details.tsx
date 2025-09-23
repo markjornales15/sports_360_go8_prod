@@ -1356,13 +1356,15 @@ function OpenPlayDetailsContent() {
                 const playerData = JSON.parse(e.dataTransfer.getData("text/plain"));
                 console.log(`Dropping player ${playerData.name} onto ${courtName}`);
                 
-                // 🔧 FIX: Check court capacity using fresh data to avoid state inconsistency
-                const playersOnCourtFromProps = players.filter(p => p.courtAssignment === courtName);
+                // ✅ FIXED: Check court capacity using same logic as UI display (only Picked/In-Game players)
+                const activePlayersOnCourt = players.filter(p => 
+                  (p.status === "Picked" || p.status === "In-Game") && p.courtAssignment === courtName
+                );
                 
-                console.log(`🏓 DRAG CHECK for ${courtName}: Found ${playersOnCourtFromProps.length} players currently assigned`);
-                console.log(`  - Assigned player IDs:`, playersOnCourtFromProps.map(p => p.id));
+                console.log(`🏓 DRAG CHECK for ${courtName}: Found ${activePlayersOnCourt.length} active players (Picked/In-Game)`);
+                console.log(`  - Active player IDs:`, activePlayersOnCourt.map(p => p.id));
                 
-                if (playersOnCourtFromProps.length >= 4) {
+                if (activePlayersOnCourt.length >= 4) {
                   toast({
                     title: "Court Full",
                     description: `${courtName} already has 4 players assigned.`,
