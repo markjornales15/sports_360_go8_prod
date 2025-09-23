@@ -1767,8 +1767,8 @@ function OpenPlayDetailsContent() {
                 console.log(`Removing ${playerName} from ${courtName} - maintaining queue position`);
                 
                 const updateData = {
-                  status: "Ready",
-                  courtAssignment: null // Clear court assignment
+                  status: "Ready"
+                  // Remove courtAssignment entirely so it's undefined (not null)
                   // Keep original queuePosition - do NOT change it
                   // Keep original gamesPlayed - do NOT increment it
                 };
