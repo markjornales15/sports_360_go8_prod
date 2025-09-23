@@ -1323,11 +1323,9 @@ function OpenPlayDetailsContent() {
             const playersByStatus = {
               Ready: players.filter(p => p.status === "Ready")
                             .sort((a, b) => {
-                              // Fair rotation: Sort by games played (ascending), then by name for consistency
-                              const gamesA = a.gamesPlayed || 0;
-                              const gamesB = b.gamesPlayed || 0;
-                              if (gamesA !== gamesB) return gamesA - gamesB;
-                              return a.playerName.localeCompare(b.playerName);
+                              // 🎯 NEW LOGIC: Maintain arrival order - new players go to end of queue
+                              // Sort by ID (insertion order) to maintain arrival sequence
+                              return parseInt(a.id) - parseInt(b.id);
                             }),
               Resting: players.filter(p => p.status === "Resting"), 
               Waitlist: players.filter(p => p.status === "Waitlist"),
