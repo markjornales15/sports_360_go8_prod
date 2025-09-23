@@ -97,19 +97,24 @@ export default function PlayerRegistration() {
   };
 
   return (
-    <div className="container mx-auto max-w-2xl py-8 px-4">
-      <Card>
-        <CardHeader className="text-center">
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <div className="bg-gradient-to-b from-primary/5 to-background px-4 pt-8 pb-6">
+        <div className="max-w-lg mx-auto text-center">
           <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
             <UserPlus className="h-6 w-6 text-primary" />
           </div>
-          <CardTitle className="text-2xl">Player Registration</CardTitle>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold mb-2">Player Registration</h1>
+          <p className="text-muted-foreground text-sm sm:text-base">
             Create your player account to register for Open Play sessions
           </p>
-        </CardHeader>
-        
-        <CardContent>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="max-w-lg mx-auto px-4 pb-8">
+        <Card className="mt-6 shadow-sm">
+          <CardContent className="p-6">
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               {/* Profile Picture Upload */}
@@ -129,7 +134,10 @@ export default function PlayerRegistration() {
                 <ObjectUploader
                   maxNumberOfFiles={1}
                   maxFileSize={5242880} // 5MB
-                  onGetUploadParameters={getUploadParams}
+                  onGetUploadParameters={() => {
+                    setIsUploadingPicture(true);
+                    return getUploadParams();
+                  }}
                   onComplete={handleUploadComplete}
                   buttonClassName="mx-auto"
                 >
@@ -286,7 +294,7 @@ export default function PlayerRegistration() {
               {/* Submit Button */}
               <Button 
                 type="submit" 
-                className="w-full"
+                className="w-full h-11"
                 disabled={isRegistering}
                 data-testid="button-register"
               >
@@ -309,8 +317,9 @@ export default function PlayerRegistration() {
               </div>
             </form>
           </Form>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

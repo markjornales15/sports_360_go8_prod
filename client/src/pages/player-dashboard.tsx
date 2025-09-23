@@ -48,32 +48,40 @@ export default function PlayerDashboard() {
   };
 
   return (
-    <div className="container mx-auto max-w-4xl py-8 px-4">
+    <div className="min-h-screen bg-background">
       {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-3xl font-bold" data-testid="text-dashboard-title">Player Dashboard</h1>
-          <p className="text-muted-foreground">Welcome back, {player.playerName}!</p>
+      <div className="bg-gradient-to-b from-primary/5 to-background px-4 pt-8 pb-6">
+        <div className="max-w-lg mx-auto">
+          <div className="flex items-start justify-between">
+            <div className="flex-1 min-w-0">
+              <h1 className="text-2xl sm:text-3xl font-bold mb-1" data-testid="text-dashboard-title">
+                Welcome back!
+              </h1>
+              <p className="text-muted-foreground text-sm sm:text-base truncate">
+                {player.playerName}
+              </p>
+            </div>
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={handleLogout} 
+              data-testid="button-logout"
+              className="flex-shrink-0 ml-4"
+            >
+              <LogOut className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
-        <Button variant="outline" onClick={handleLogout} data-testid="button-logout">
-          <LogOut className="mr-2 h-4 w-4" />
-          Logout
-        </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Profile Information */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <User className="h-5 w-5" />
-              Profile Information
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Profile Picture */}
-            <div className="flex flex-col items-center space-y-4">
-              <Avatar className="h-24 w-24" data-testid="avatar-profile">
+      {/* Content */}
+      <div className="max-w-lg mx-auto px-4 pb-8">
+        {/* Profile Card */}
+        <Card className="mt-6 shadow-sm">
+          <CardContent className="p-6">
+            {/* Profile Header */}
+            <div className="flex items-start gap-4 mb-6">
+              <Avatar className="h-16 w-16 flex-shrink-0" data-testid="avatar-profile">
                 {player.profilePictureUrl && (
                   <AvatarImage 
                     src={player.profilePictureUrl} 
@@ -85,58 +93,72 @@ export default function PlayerDashboard() {
                   {getInitials(player.name)}
                 </AvatarFallback>
               </Avatar>
-              <div className="text-center">
-                <h3 className="text-lg font-semibold" data-testid="text-player-name">{player.name}</h3>
-                <p className="text-muted-foreground" data-testid="text-display-name">@{player.playerName}</p>
+              
+              <div className="flex-1 min-w-0">
+                <h2 className="text-lg font-semibold truncate" data-testid="text-player-name">
+                  {player.name}
+                </h2>
+                <p className="text-muted-foreground text-sm truncate" data-testid="text-display-name">
+                  @{player.playerName}
+                </p>
+                <Badge variant="secondary" className="mt-2" data-testid="badge-skill-level">
+                  {player.skillLevel}
+                </Badge>
               </div>
             </div>
 
             {/* Contact Information */}
-            <div className="space-y-3">
+            <div className="space-y-3 mb-6">
               <div className="flex items-center gap-3">
-                <Mail className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm" data-testid="text-email">{player.email}</span>
+                <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                  <Mail className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <span className="text-sm truncate" data-testid="text-email">{player.email}</span>
               </div>
+              
               {player.mobile && (
                 <div className="flex items-center gap-3">
-                  <Phone className="h-4 w-4 text-muted-foreground" />
+                  <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                    <Phone className="h-4 w-4 text-muted-foreground" />
+                  </div>
                   <span className="text-sm" data-testid="text-mobile">{player.mobile}</span>
                 </div>
               )}
-              <div className="flex items-center gap-3">
-                <Award className="h-4 w-4 text-muted-foreground" />
-                <Badge variant="secondary" data-testid="badge-skill-level">{player.skillLevel}</Badge>
-              </div>
             </div>
-          </CardContent>
-        </Card>
 
-        {/* Quick Actions */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5" />
-              Quick Actions
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Button 
-              className="w-full justify-start" 
-              onClick={() => setLocation("/public-schedule")}
-              data-testid="button-view-schedule"
-            >
-              <Calendar className="mr-2 h-4 w-4" />
-              View Available Sessions
-            </Button>
-            <Button 
-              variant="outline" 
-              className="w-full justify-start"
-              onClick={() => setLocation("/player-profile")}
-              data-testid="button-edit-profile"
-            >
-              <User className="mr-2 h-4 w-4" />
-              Edit Profile
-            </Button>
+            {/* Quick Actions */}
+            <div className="space-y-3">
+              <h3 className="text-sm font-medium text-muted-foreground mb-3">Quick Actions</h3>
+              
+              <Button 
+                className="w-full h-12 justify-start text-left" 
+                onClick={() => setLocation("/public-schedule")}
+                data-testid="button-view-schedule"
+              >
+                <div className="h-8 w-8 rounded-full bg-primary-foreground/10 flex items-center justify-center mr-3 flex-shrink-0">
+                  <Calendar className="h-4 w-4" />
+                </div>
+                <div className="flex-1 text-left">
+                  <div className="font-medium">View Sessions</div>
+                  <div className="text-xs text-primary-foreground/70">Browse and register for sessions</div>
+                </div>
+              </Button>
+              
+              <Button 
+                variant="outline" 
+                className="w-full h-12 justify-start text-left"
+                onClick={() => setLocation("/player-profile")}
+                data-testid="button-edit-profile"
+              >
+                <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center mr-3 flex-shrink-0">
+                  <User className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <div className="flex-1 text-left">
+                  <div className="font-medium">Edit Profile</div>
+                  <div className="text-xs text-muted-foreground">Update your information</div>
+                </div>
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </div>

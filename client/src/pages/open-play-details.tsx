@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -130,17 +130,12 @@ function OpenPlayDetailsContent() {
   });
 
   // Fetch players for this booking
-  const { data: playersRaw = [], isLoading: isLoadingPlayers } = useQuery<OpenPlayPlayerWithProfile[]>({
+  const { data: players = [], isLoading: isLoadingPlayers } = useQuery<OpenPlayPlayerWithProfile[]>({
     queryKey: ["/api/open-play-players/booking", bookingId],
     enabled: !!bookingId,
     staleTime: 0, // Always fetch fresh data
     refetchOnWindowFocus: true, // Refetch when window gains focus
   });
-
-  const players = useMemo(() => playersRaw.map(p => ({
-    ...p,
-    normalizedProfileUrl: p.profilePictureUrl ? new URL(p.profilePictureUrl, window.location.origin).href : null,
-  })), [playersRaw]);
 
   // Debug: Log player data when it changes
   useEffect(() => {

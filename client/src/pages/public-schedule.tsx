@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { format, parseISO } from "date-fns";
-import { Calendar, Clock, Users, MapPin, DollarSign } from "lucide-react";
+import { Calendar, Clock, Users, MapPin } from "lucide-react";
 
 interface BookingWithCounts {
   id: string;
@@ -117,118 +117,143 @@ export default function PublicSchedule() {
   }, {} as Record<string, BookingWithCounts[]>) || {};
 
   return (
-    <div className="container mx-auto py-8 px-4">
-      <div className="mb-8 text-center">
-        <h1 className="text-3xl font-bold mb-2">Open Play Schedule</h1>
-        <p className="text-muted-foreground">
-          Register for upcoming Open Play sessions
-        </p>
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <div className="bg-gradient-to-b from-primary/5 to-background px-4 pt-8 pb-6">
+        <div className="max-w-lg mx-auto text-center">
+          <h1 className="text-2xl sm:text-3xl font-bold mb-2" data-testid="text-schedule-title">
+            Open Play Schedule
+          </h1>
+          <p className="text-muted-foreground text-sm sm:text-base">
+            Register for upcoming Open Play sessions
+          </p>
+        </div>
       </div>
 
-      {Object.keys(groupedSchedule).length === 0 ? (
-        <Card>
-          <CardContent className="text-center py-12">
-            <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-lg font-semibold mb-2">No Sessions Available</h3>
-            <p className="text-muted-foreground">
-              There are no upcoming Open Play sessions at this time.
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-8">
-          {Object.entries(groupedSchedule)
-            .sort(([a], [b]) => a.localeCompare(b))
-            .map(([date, bookings]) => (
-              <div key={date} className="space-y-4">
-                <h2 className="text-xl font-semibold flex items-center gap-2">
-                  <Calendar className="h-5 w-5" />
-                  {format(parseISO(date), "EEEE, MMMM d, yyyy")}
-                </h2>
+      {/* Content */}
+      <div className="max-w-lg mx-auto px-4 pb-8">
+        {Object.keys(groupedSchedule).length === 0 ? (
+          <Card className="mt-6">
+            <CardContent className="text-center py-12">
+              <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <h3 className="text-lg font-semibold mb-2">No Sessions Available</h3>
+              <p className="text-muted-foreground text-sm">
+                There are no upcoming Open Play sessions at this time.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-6 mt-6">
+            {Object.entries(groupedSchedule)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([date, bookings]) => (
+                <div key={date} className="space-y-3">
+                  {/* Date Header */}
+                  <div className="flex items-center gap-2 px-1">
+                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                    <h2 className="text-lg font-semibold">
+                      {format(parseISO(date), "EEEE, MMMM d, yyyy")}
+                    </h2>
+                  </div>
 
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {bookings
-                    .sort((a, b) => a.fromTime.localeCompare(b.fromTime))
-                    .map((booking) => (
-                      <Card key={booking.id} className="relative">
-                        <CardHeader className="pb-3">
-                          <div className="flex items-start justify-between">
-                            <CardTitle className="text-lg">
-                              {booking.renterName}
-                            </CardTitle>
-                            <div className="flex flex-col gap-1">
-                              {!booking.isFree && (
-                                <Badge variant="secondary" className="text-xs">
-                                  <DollarSign className="h-3 w-3 mr-1" />
-                                  ${booking.sessionPrice}
-                                </Badge>
-                              )}
-                              {booking.isFree && (
-                                <Badge variant="outline" className="text-xs">
-                                  Free
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                        </CardHeader>
-
-                        <CardContent className="space-y-3">
-                          <div className="space-y-2 text-sm">
-                            <div className="flex items-center gap-2">
-                              <Clock className="h-4 w-4 text-muted-foreground" />
-                              <span>{booking.fromTime} - {booking.endTime}</span>
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                              <MapPin className="h-4 w-4 text-muted-foreground" />
-                              <span>Court {booking.courtNumbers.join(", ")}</span>
-                            </div>
-
-                            {booking.maxPlayers && (
-                              <div className="flex items-center gap-2">
-                                <Users className="h-4 w-4 text-muted-foreground" />
-                                <span>
-                                  {booking.registrationCount} / {booking.maxPlayers} players
-                                </span>
-                                {booking.spotsAvailable !== null && (
-                                  <Badge variant={booking.spotsAvailable > 0 ? "outline" : "destructive"}>
-                                    {booking.spotsAvailable > 0 
-                                      ? `${booking.spotsAvailable} spots left`
-                                      : "Full"
-                                    }
+                  {/* Session Cards */}
+                  <div className="space-y-3">
+                    {bookings
+                      .sort((a, b) => a.fromTime.localeCompare(b.fromTime))
+                      .map((booking) => (
+                        <Card 
+                          key={booking.id} 
+                          className="shadow-sm border-l-4 border-l-primary/20 hover-elevate transition-all duration-200"
+                          data-testid={`card-session-${booking.id}`}
+                        >
+                          <CardContent className="p-4">
+                            {/* Header Row */}
+                            <div className="flex items-start justify-between mb-3">
+                              <div className="flex-1 min-w-0">
+                                <h3 className="font-semibold text-base mb-1 truncate">
+                                  {booking.renterName}
+                                </h3>
+                                <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                                  <Clock className="h-3.5 w-3.5 flex-shrink-0" />
+                                  <span>{booking.fromTime} - {booking.endTime}</span>
+                                </div>
+                              </div>
+                              
+                              {/* Price Badge */}
+                              <div className="ml-3 flex-shrink-0">
+                                {!booking.isFree ? (
+                                  <Badge variant="secondary" className="text-xs font-medium">
+                                    ${booking.sessionPrice}
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline" className="text-xs font-medium">
+                                    Free
                                   </Badge>
                                 )}
                               </div>
-                            )}
-                          </div>
+                            </div>
 
-                          <Button
-                            onClick={() => handleRegister(booking.id)}
-                            disabled={
-                              registering === booking.id ||
-                              (booking.isFull && !booking.allowWaitlist)
-                            }
-                            className="w-full"
-                            variant={booking.isFull && booking.allowWaitlist ? "outline" : "default"}
-                            data-testid={`button-register-${booking.id}`}
-                          >
-                            {registering === booking.id
-                              ? "Registering..."
-                              : booking.isFull && booking.allowWaitlist
-                              ? "Join Waitlist"
-                              : booking.isFull
-                              ? "Session Full"
-                              : "Register"
-                            }
-                          </Button>
-                        </CardContent>
-                      </Card>
-                    ))}
+                            {/* Details Row */}
+                            <div className="space-y-2 mb-4">
+                              <div className="flex items-center justify-between text-sm">
+                                <div className="flex items-center gap-1.5">
+                                  <MapPin className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                                  <span className="text-muted-foreground">
+                                    Court {booking.courtNumbers.join(", ")}
+                                  </span>
+                                </div>
+                                
+                                {booking.maxPlayers && (
+                                  <div className="flex items-center gap-1.5">
+                                    <Users className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                                    <span className="text-muted-foreground">
+                                      {booking.registrationCount} / {booking.maxPlayers}
+                                    </span>
+                                    {booking.spotsAvailable !== null && (
+                                      <Badge 
+                                        variant={booking.spotsAvailable > 0 ? "outline" : "destructive"}
+                                        className="text-xs ml-1"
+                                      >
+                                        {booking.spotsAvailable > 0 
+                                          ? `${booking.spotsAvailable} left`
+                                          : "Full"
+                                        }
+                                      </Badge>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Action Button */}
+                            <Button
+                              onClick={() => handleRegister(booking.id)}
+                              disabled={
+                                registering === booking.id ||
+                                (booking.isFull && !booking.allowWaitlist)
+                              }
+                              className="w-full h-11 text-sm font-medium"
+                              variant={booking.isFull && booking.allowWaitlist ? "outline" : "default"}
+                              data-testid={`button-register-${booking.id}`}
+                            >
+                              {registering === booking.id
+                                ? "Registering..."
+                                : booking.isFull && booking.allowWaitlist
+                                ? "Join Waitlist"
+                                : booking.isFull
+                                ? "Session Full"
+                                : "Register"
+                              }
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-        </div>
-      )}
+              ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
