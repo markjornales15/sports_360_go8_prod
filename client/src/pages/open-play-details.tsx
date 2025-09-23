@@ -2257,98 +2257,13 @@ class GlobalQueueV2 {
       return null;
     }
     
-    // Get peek window from all ready players
-    const peekWindow = readyQueue.slice(0, Math.min(this.peekWindowSize, readyQueue.length));
-    
-    if (existingPlayers.length === 0) {
-      // Full court match (4 players)
-      if (peekWindow.length < 4) return null;
-      
-      // Generate all possible 4-player combinations from peek window
-      const combinations: PlayerForMatching[][] = [];
-      
-      for (let i = 0; i < peekWindow.length - 3; i++) {
-        for (let j = i + 1; j < peekWindow.length - 2; j++) {
-          for (let k = j + 1; k < peekWindow.length - 1; k++) {
-            for (let l = k + 1; l < peekWindow.length; l++) {
-              combinations.push([peekWindow[i], peekWindow[j], peekWindow[k], peekWindow[l]]);
-            }
-          }
-        }
-      }
-      
-      let bestMatch: MatchResult | null = null;
-      let bestScore = Infinity;
-      
-      // Evaluate each 4-player combination
-      for (const fourPlayers of combinations.slice(0, 20)) { // Limit for performance
-        const possibleMatches = this.generateTeamCombinations(fourPlayers);
-        
-        for (const match of possibleMatches.slice(0, 3)) { // Top 3 team combinations
-          const score = this.rateMatch(match, readyQueue);
-          
-          if (score < bestScore && match.balanceScore <= 5) { // Relaxed balance requirement
-            bestScore = score;
-            bestMatch = match;
-          }
-        }
-      }
-      
-      // 🚨 FALLBACK: If no match found, use simple first-N-players approach
-      if (!bestMatch && peekWindow.length >= 4) {
-        console.warn(`🚨 FALLBACK: No balanced match found, using simple first-4-players approach`);
-        console.warn(`🚨 Available players:`, peekWindow.map(p => p.name));
-        return peekWindow.slice(0, 4);
-      }
-
-      return bestMatch ? [...bestMatch.teamA, ...bestMatch.teamB] : null;
-      
-    } else {
-      // Partial match (fill remaining slots)
-      if (peekWindow.length < playersNeeded) return null;
-      
-      // Generate combinations for remaining slots
-      const generateCombinations = (arr: PlayerForMatching[], size: number): PlayerForMatching[][] => {
-        if (size === 1) return arr.map(item => [item]);
-        
-        const combinations: PlayerForMatching[][] = [];
-        for (let i = 0; i < arr.length - size + 1; i++) {
-          const rest = generateCombinations(arr.slice(i + 1), size - 1);
-          rest.forEach(combination => {
-            combinations.push([arr[i], ...combination]);
-          });
-        }
-        return combinations;
-      };
-      
-      const possibleAdditions = generateCombinations(peekWindow, playersNeeded);
-      
-      let bestAddition: PlayerForMatching[] | null = null;
-      let bestBalance = Infinity;
-      
-      for (const addition of possibleAdditions.slice(0, 15)) { // Limit for performance
-        const allPlayers = [...existingPlayers, ...addition];
-        const teamCombinations = this.generateTeamCombinations(allPlayers);
-        
-        if (teamCombinations.length > 0) {
-          const bestTeamMatch = teamCombinations[0];
-          
-          if (bestTeamMatch.balanceScore < bestBalance) {
-            bestBalance = bestTeamMatch.balanceScore;
-            bestAddition = addition;
-          }
-        }
-      }
-      
-      // 🚨 FALLBACK: If no addition found for partial court, use simple first-N approach
-      if (!bestAddition && peekWindow.length >= playersNeeded) {
-        console.warn(`🚨 PARTIAL FALLBACK: No balanced addition found, using first-${playersNeeded}-players approach`);
-        console.warn(`🚨 Available players:`, peekWindow.map(p => p.name));
-        return peekWindow.slice(0, playersNeeded);
-      }
-
-      return bestAddition;
-    }
+    // 🔄 QUEUE POSITION PRIORITY: Always respect queue order for fairness
+    const selectedPlayers = readyQueue.slice(0, playersNeeded);
+    console.log(`🔄 QUEUE PRIORITY: Selecting first ${playersNeeded} players by queue_position:`);
+    selectedPlayers.forEach((player, index) => {
+      console.log(`🔄   ${index + 1}. ${player.name} (queue_position: ${player.queuePosition ?? 'undefined'})`);
+    });
+    return selectedPlayers;
   }
 }
 
