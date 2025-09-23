@@ -2464,10 +2464,35 @@ function CourtAssignmentInterface({
       
       // Filter for current Ready players with fresh data
       const currentReadyPlayers = currentPlayers.filter(p => p.status === 'Ready');
-      console.log(`🎯 Auto Match: Found ${currentReadyPlayers.length} Ready players in fresh data`);
+      
+      // 🔄 CRITICAL FIX: Apply queue position sorting (same as UI display)
+      const sortedReadyPlayers = currentReadyPlayers.sort((a, b) => {
+        // Queue position-based sorting: Sort by queue_position (ascending), then by name for consistency
+        const posA = a.queuePosition;
+        const posB = b.queuePosition;
+        
+        // Both have positions
+        if (posA !== null && posA !== undefined && posB !== null && posB !== undefined) {
+          if (posA !== posB) return posA - posB;
+          // Tie-breaker: use player name for stable sorting
+          return a.playerName.localeCompare(b.playerName);
+        }
+        
+        // Only A has position (A comes first)
+        if (posA !== null && posA !== undefined) return -1;
+        
+        // Only B has position (B comes first)
+        if (posB !== null && posB !== undefined) return 1;
+        
+        // Neither has position - sort by name for stability
+        return a.playerName.localeCompare(b.playerName);
+      });
+      
+      console.log(`🎯 Auto Match: Found ${currentReadyPlayers.length} Ready players, sorted by queue position`);
+      console.log(`🔄 Queue order for Auto Match:`, sortedReadyPlayers.map(p => `${p.playerName}(pos:${p.queuePosition})`));
       
       // Convert ready players to matching format
-      const matchingReadyPlayers = currentReadyPlayers.map(convertToMatchingFormat);
+      const matchingReadyPlayers = sortedReadyPlayers.map(convertToMatchingFormat);
 
       // ✅ FIX: Get existing players on this court from FRESH DATABASE DATA
       // Count only active players (Picked/In-Game) assigned to this court
