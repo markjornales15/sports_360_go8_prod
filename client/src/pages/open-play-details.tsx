@@ -2975,13 +2975,6 @@ function CourtAssignmentInterface({
 function QueueManagementInterface({ players }: { players: OpenPlayPlayerWithProfile[] }) {
   const { toast } = useToast();
 
-  // Debug: Check what data QueueManagementInterface is receiving
-  console.log("🔍 QueueManagementInterface received players:", players.map(p => ({ 
-    name: p.playerName, 
-    profilePictureUrl: p.profilePictureUrl,
-    status: p.status 
-  })));
-
   // Group players by status
   const playersByStatus = {
     Ready: players.filter(p => p.status === "Ready"),
@@ -3053,13 +3046,8 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayerWithProf
                         <div className="flex items-center space-x-2">
                           <Avatar className="h-6 w-6">
                             <AvatarImage 
-                              src={(() => {
-                                console.log(`🔍 DEBUG: ${player.playerName} profilePictureUrl:`, player.profilePictureUrl);
-                                return player.profilePictureUrl || "";
-                              })()} 
+                              src={player.profilePictureUrl || ""} 
                               alt={`${player.playerName} profile picture`}
-                              onLoad={() => console.log(`✅ QUEUE: Image loaded for ${player.playerName}: ${player.profilePictureUrl}`)}
-                              onError={() => console.log(`🔴 QUEUE: Image failed for ${player.playerName}: ${player.profilePictureUrl}`)}
                             />
                             <AvatarFallback className="bg-green-100 text-green-600 text-xs">
                               {getInitials(player.playerName)}

@@ -258,10 +258,10 @@ export class DatabaseStorage implements IStorage {
         createdBy: openPlayPlayers.createdBy,
         lastUpdatedBy: openPlayPlayers.lastUpdatedBy,
         updatedDate: openPlayPlayers.updatedDate,
-        // Profile picture data from registered players - convert to API URL
+        // Profile picture data from registered players - use existing objects route
         profilePictureUrl: sql<string>`CASE 
           WHEN ${registeredPlayers.profilePictureUrl} IS NOT NULL 
-          THEN CONCAT('/api/objects/uploads/', SUBSTRING(${registeredPlayers.profilePictureUrl} FROM '[^/]*$'))
+          THEN CONCAT('/objects/uploads/', SUBSTRING(${registeredPlayers.profilePictureUrl} FROM '[^/]*$'))
           ELSE NULL 
         END`,
       })

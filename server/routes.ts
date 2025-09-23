@@ -402,6 +402,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Serve profile pictures and uploaded objects using existing ObjectStorageService
   app.get("/api/objects/:bucket/:id", async (req, res) => {
+    console.log(`🖼️ IMAGE REQUEST: /api/objects/${bucket}/${id}`);
     try {
       const { bucket, id } = req.params;
       
