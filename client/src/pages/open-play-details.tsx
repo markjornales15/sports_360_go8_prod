@@ -1419,90 +1419,105 @@ function OpenPlayDetailsContent() {
               }
             };
             
-            // ✅ COMPREHENSIVE AUTO MATCH FIX - Working with correct scope
+            // ✅ NEW HEAD WINDOW AUTO MATCH - Uses the improved algorithm
             const handleAutoMatch = async (courtName: string) => {
               try {
-                console.log(`🚀 AUTO MATCH: Starting for ${courtName} with ${playersByStatus.Ready.length} Ready players`);
+                console.log(`🚀 NEW HEAD WINDOW AUTO MATCH: Starting for ${courtName}`);
                 
-                // Get available Ready players (exclude only those actively Picked/In-Game on other courts)
-                const playersOnOtherCourts = players.filter(p => 
-                  (p.status === "Picked" || p.status === "In-Game") && p.courtAssignment !== courtName
-                ).map(p => p.id);
+                // Get fresh data
+                const currentPlayers = players || [];
+                const currentReadyPlayers = currentPlayers.filter(p => p.status === 'Ready');
                 
-                const availablePlayers = playersByStatus.Ready.filter(p => 
-                  !playersOnOtherCourts.includes(p.id) // Only exclude if actively playing elsewhere
-                );
+                // Sort by queue position (FCFS baseline)  
+                const sortedReadyPlayers = currentReadyPlayers.sort((a, b) => {
+                  const posA = a.queuePosition;
+                  const posB = b.queuePosition;
+                  
+                  if (posA !== null && posA !== undefined && posB !== null && posB !== undefined) {
+                    if (posA !== posB) return posA - posB;
+                    return a.playerName.localeCompare(b.playerName);
+                  }
+                  
+                  if (posA !== null && posA !== undefined) return -1;
+                  if (posB !== null && posB !== undefined) return 1;
+                  return a.playerName.localeCompare(b.playerName);
+                });
                 
-                console.log(`🎯 Available players for ${courtName}:`, availablePlayers.map(p => p.playerName));
+                console.log(`🔄 Queue order for NEW Auto Match:`, sortedReadyPlayers.slice(0, 12).map(p => `${p.playerName}(pos:${p.queuePosition})`));
                 
-                // 🚨 COMPREHENSIVE FIX: Instead of failing with < 2, implement smart fallback
-                if (availablePlayers.length === 0) {
-                  console.error(`❌ NO AVAILABLE PLAYERS for ${courtName}`);
-                  toast({
-                    title: "Auto Match Failed", 
-                    description: "No ready players available (all may be assigned to other courts).",
-                    variant: "destructive",
-                  });
-                  return;
-                } else if (availablePlayers.length === 1) {
-                  console.warn(`⚠️ ONLY 1 PLAYER AVAILABLE for ${courtName} - assigning anyway`);
-                } else {
-                  console.log(`✅ SUFFICIENT PLAYERS for ${courtName}: ${availablePlayers.length} available`);
-                }
+                // ✅ SIMPLIFIED SELECTION: Use head window of 12 players within this scope
+                const headWindowSize = 12;
+                const headWindow = sortedReadyPlayers.slice(0, Math.min(headWindowSize, sortedReadyPlayers.length));
                 
-                // ✅ FIX: Count existing active players on target court
-                const existingActivePlayersOnCourt = players.filter(p => 
+                console.log(`📊 HEAD WINDOW (Manual): Taking first ${headWindow.length} players from sorted queue`);
+                console.log(`📊 Window players:`, headWindow.map(p => `${p.playerName}(${p.level[0]},pos:${p.queuePosition})`).join(', '));
+                
+                // Get existing players on this court
+                const existingActivePlayersOnCourt = currentPlayers.filter(p => 
                   (p.status === 'Picked' || p.status === 'In-Game') && 
                   p.courtAssignment === courtName
                 );
                 
                 const playersNeeded = 4 - existingActivePlayersOnCourt.length;
                 
-                console.log(`🏓 COURT CAPACITY CHECK for ${courtName}:`);
-                console.log(`  - Existing active players: ${existingActivePlayersOnCourt.length}`);
-                console.log(`  - Players needed: ${playersNeeded}`);
-                console.log(`  - Existing player names:`, existingActivePlayersOnCourt.map(p => p.playerName));
-                
                 if (playersNeeded <= 0) {
-                  console.log(`✅ COURT FULL: ${courtName} already has ${existingActivePlayersOnCourt.length} players`);
+                  console.log(`✅ COURT FULL: ${courtName} already has 4 players`);
                   toast({
                     title: "Court Full",
-                    description: `${courtName} already has 4 players assigned.`,
+                    description: `${courtName} already has enough players.`,
+                    variant: "default",
+                  });
+                  return;
+                }
+                
+                // Select from head window by skill level preference
+                const selectedPlayers = [];
+                const skillGroups = {
+                  Advanced: headWindow.filter(p => p.level === 'Advanced'),
+                  Intermediate: headWindow.filter(p => p.level === 'Intermediate'), 
+                  Beginner: headWindow.filter(p => p.level === 'Beginner')
+                };
+                
+                // Try to get same-level teams first
+                for (const [skill, skillPlayers] of Object.entries(skillGroups)) {
+                  if (skillPlayers.length >= playersNeeded) {
+                    selectedPlayers.push(...skillPlayers.slice(0, playersNeeded));
+                    console.log(`✅ SAME LEVEL TEAM: Selected ${playersNeeded} ${skill} players`);
+                    break;
+                  }
+                }
+                
+                // If no same-level team possible, use FCFS from head window
+                if (selectedPlayers.length === 0) {
+                  selectedPlayers.push(...headWindow.slice(0, playersNeeded));
+                  console.log(`✅ FCFS SELECTION: Mixed levels from head window`);
+                }
+                
+                if (!selectedPlayers || selectedPlayers.length === 0) {
+                  console.error(`❌ NEW AUTO MATCH FAILED for ${courtName}`);
+                  toast({
+                    title: "Auto Match Failed", 
+                    description: "Algorithm failed to find suitable players.",
                     variant: "destructive",
                   });
                   return;
                 }
                 
-                // Smart selection: Take only what's needed with fair rotation
-                const sortedPlayers = availablePlayers.sort((a, b) => {
-                  // Primary sort: least games played first (fair rotation)
-                  const gamesA = a.gamesPlayed || 0;
-                  const gamesB = b.gamesPlayed || 0;
-                  if (gamesA !== gamesB) return gamesA - gamesB;
-                  
-                  // Secondary sort: by player name for consistent ordering
-                  return a.playerName.localeCompare(b.playerName);
-                });
-                
-                // ✅ SMART SELECTION: Take only the number of players needed
-                const selectedPlayers = sortedPlayers.slice(0, Math.min(playersNeeded, availablePlayers.length));
-                
-                console.log(`🎲 SELECTED PLAYERS for ${courtName}:`, selectedPlayers.map(p => ({
-                  name: p.playerName,
-                  gamesPlayed: p.gamesPlayed || 0,
-                  reason: 'fair-rotation'
+                console.log(`✅ NEW HEAD WINDOW SELECTION for ${courtName}:`, selectedPlayers.map(p => ({ 
+                  name: p.playerName, 
+                  level: p.level,
+                  queuePosition: p.queuePosition 
                 })));
                 
-                // Update all selected players to "Picked" status and assign to court
+                // Update selected players to "Picked" status and assign to court
                 await Promise.all(
                   selectedPlayers.map(async (player) => {
                     const updateData = {
                       status: "Picked",
                       courtAssignment: courtName,
-                      queuePosition: playersByStatus.Ready.findIndex(p => p.id === player.id)
                     };
                     
-                    console.log(`📝 Updating player ${player.playerName} for ${courtName}:`, updateData);
+                    console.log(`📝 Updating player ${player.playerName} for ${courtName} with queue pos ${player.queuePosition}`);
                     
                     const response = await apiRequest("PUT", `/api/open-play-players/${player.id}`, updateData);
                     console.log(`✅ Update response for ${player.playerName}:`, response);
@@ -1513,10 +1528,10 @@ function OpenPlayDetailsContent() {
                 await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] });
                 await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
                 
-                console.log(`🎉 AUTO MATCH SUCCESS for ${courtName}: ${selectedPlayers.length} players assigned`);
+                console.log(`🎉 NEW AUTO MATCH SUCCESS for ${courtName}: ${selectedPlayers.length} players assigned`);
                 toast({
                   title: "Auto Match Success",
-                  description: `${selectedPlayers.length} players assigned to ${courtName}.`,
+                  description: `${selectedPlayers.length} players assigned to ${courtName} using head window algorithm.`,
                 });
                 
               } catch (error) {
@@ -2100,7 +2115,8 @@ class GlobalQueueV2 {
   ): PlayerForMatching[] | null {
     const playersNeeded = 4 - existingPlayers.length;
     
-    console.log(`🎯 HEAD WINDOW ALGORITHM: ${readyQueue.length} ready players, ${this.numberOfCourts} courts, need ${playersNeeded} for this court`);
+    console.log(`🚀 NEW HEAD WINDOW ALGORITHM STARTED: ${readyQueue.length} ready players, need ${playersNeeded} for this court`);
+    console.log(`🔍 READY QUEUE DETAILS:`, readyQueue.map(p => `${p.name}(level:${p.level},pos:${p.queuePosition})`));
     
     if (playersNeeded <= 0) {
       console.log(`✅ Court already full - no players needed`);
@@ -2120,12 +2136,12 @@ class GlobalQueueV2 {
       return a.name.localeCompare(b.name); // Stable tie-breaker
     });
     
-    // Step 2: Calculate head window size = ready players / number of courts
-    const headWindowSize = Math.ceil(readyQueue.length / this.numberOfCourts);
-    const headWindow = sortedQueue.slice(0, headWindowSize);
+    // Step 2: Use fixed head window size of 12 players (3 courts worth)
+    const headWindowSize = 12; // Fixed window size for better team distribution
+    const headWindow = sortedQueue.slice(0, Math.min(headWindowSize, sortedQueue.length));
     
-    console.log(`📊 HEAD WINDOW: Taking first ${headWindowSize} players (${readyQueue.length} ready ÷ ${this.numberOfCourts} courts)`);
-    console.log(`📊 Window players: ${headWindow.map(p => `${p.name}(${p.level[0]})`).join(', ')}`);
+    console.log(`📊 HEAD WINDOW: Taking first ${headWindow.length} players (fixed window of ${headWindowSize})`);
+    console.log(`📊 Window players: ${headWindow.map(p => `${p.name}(${p.level[0]},pos:${p.queuePosition})`).join(', ')}`);
     
     // Step 3: FCFS within window - if window has enough players, take first N
     if (headWindow.length >= playersNeeded) {
