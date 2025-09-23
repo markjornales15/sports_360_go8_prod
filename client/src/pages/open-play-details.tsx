@@ -46,6 +46,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/components/ui/avatar";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -64,6 +69,11 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { Calendar, Users, ArrowLeft, X } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Booking, OpenPlayPlayer, InsertOpenPlayPlayer } from "@shared/schema";
+
+// Enhanced OpenPlayPlayer type with profile picture data
+type OpenPlayPlayerWithProfile = OpenPlayPlayer & {
+  profilePictureUrl?: string | null;
+};
 import { 
   insertOpenPlayPlayerSchema, 
   PLAYER_STATUS_OPTIONS,
@@ -73,6 +83,15 @@ import {
   COURT_ASSIGNMENTS
 } from "@shared/schema";
 import { format } from "date-fns";
+
+// Helper function for generating initials from names for avatar fallbacks
+const getInitials = (name: string): string => {
+  const nameParts = name.trim().split(' ');
+  if (nameParts.length >= 2) {
+    return (nameParts[0][0] + nameParts[nameParts.length - 1][0]).toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
+};
 
 function OpenPlayDetailsContent() {
   const { toast } = useToast();
@@ -111,7 +130,7 @@ function OpenPlayDetailsContent() {
   });
 
   // Fetch players for this booking
-  const { data: players = [], isLoading: isLoadingPlayers } = useQuery<OpenPlayPlayer[]>({
+  const { data: players = [], isLoading: isLoadingPlayers } = useQuery<OpenPlayPlayerWithProfile[]>({
     queryKey: ["/api/open-play-players/booking", bookingId],
     enabled: !!bookingId,
   });
@@ -2074,11 +2093,24 @@ function OpenPlayDetailsContent() {
                           .filter(p => (p.status === "Picked" || p.status === "In-Game") && p.courtAssignment === court)
                           .map(player => (
                           <div key={player.id} className="flex items-center justify-between bg-background p-2 rounded border">
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium truncate">{player.playerName}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {player.level} - {player.gamesPlayed} games
-                              </p>
+                            <div className="flex items-center space-x-2 flex-1 min-w-0">
+                              <Avatar className="h-6 w-6">
+                                {player.profilePictureUrl && (
+                                  <AvatarImage 
+                                    src={player.profilePictureUrl} 
+                                    alt={`${player.playerName} profile picture`}
+                                  />
+                                )}
+                                <AvatarFallback className="bg-primary/10 text-primary text-xs">
+                                  {getInitials(player.playerName)}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium truncate">{player.playerName}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {player.level} - {player.gamesPlayed} games
+                                </p>
+                              </div>
                             </div>
                             <div className="flex items-center gap-2">
                               <Badge variant="secondary" className="text-xs">
@@ -2934,7 +2966,7 @@ function CourtAssignmentInterface({
 }
 
 // Queue Management Interface Component
-function QueueManagementInterface({ players }: { players: OpenPlayPlayer[] }) {
+function QueueManagementInterface({ players }: { players: OpenPlayPlayerWithProfile[] }) {
   const { toast } = useToast();
 
   // Group players by status
@@ -3006,9 +3038,17 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayer[] }) {
                         data-testid={`draggable-player-${player.id}`}
                       >
                         <div className="flex items-center space-x-2">
-                          <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
-                            <Users className="h-3 w-3 text-green-600" />
-                          </div>
+                          <Avatar className="h-6 w-6">
+                            {player.profilePictureUrl && (
+                              <AvatarImage 
+                                src={player.profilePictureUrl} 
+                                alt={`${player.playerName} profile picture`}
+                              />
+                            )}
+                            <AvatarFallback className="bg-green-100 text-green-600 text-xs">
+                              {getInitials(player.playerName)}
+                            </AvatarFallback>
+                          </Avatar>
                           <div className="flex-1 min-w-0">
                             <p className="font-medium text-sm truncate">{player.playerName}</p>
                             <p className="text-xs text-muted-foreground">

@@ -29,6 +29,7 @@ export interface IStorage {
   // Open Play Player methods
   getOpenPlayPlayers(): Promise<OpenPlayPlayer[]>;
   getOpenPlayPlayersByBooking(bookingId: string): Promise<OpenPlayPlayer[]>;
+  getOpenPlayPlayersByBookingWithProfiles(bookingId: string): Promise<any[]>;
   getOpenPlayPlayer(id: string): Promise<OpenPlayPlayer | undefined>;
   createOpenPlayPlayer(player: InsertOpenPlayPlayer): Promise<OpenPlayPlayer>;
   updateOpenPlayPlayer(id: string, player: Partial<InsertOpenPlayPlayer>): Promise<OpenPlayPlayer | undefined>;
@@ -224,6 +225,47 @@ export class DatabaseStorage implements IStorage {
 
   async getOpenPlayPlayersByBooking(bookingId: string): Promise<OpenPlayPlayer[]> {
     return await db.select().from(openPlayPlayers).where(eq(openPlayPlayers.bookingId, bookingId));
+  }
+
+  // Enhanced method to get open play players with profile picture data
+  async getOpenPlayPlayersByBookingWithProfiles(bookingId: string) {
+    const result = await db
+      .select({
+        id: openPlayPlayers.id,
+        bookingId: openPlayPlayers.bookingId,
+        registeredPlayerId: openPlayPlayers.registeredPlayerId,
+        playerName: openPlayPlayers.playerName,
+        level: openPlayPlayers.level,
+        gamesPlayed: openPlayPlayers.gamesPlayed,
+        courtAssignment: openPlayPlayers.courtAssignment,
+        queuePosition: openPlayPlayers.queuePosition,
+        opFee: openPlayPlayers.opFee,
+        equipmentFee: openPlayPlayers.equipmentFee,
+        regularPaddleFee: openPlayPlayers.regularPaddleFee,
+        brandedPaddleFee: openPlayPlayers.brandedPaddleFee,
+        lockerFee: openPlayPlayers.lockerFee,
+        tshirtQty: openPlayPlayers.tshirtQty,
+        tshirtAmount: openPlayPlayers.tshirtAmount,
+        ballQty: openPlayPlayers.ballQty,
+        ballAmount: openPlayPlayers.ballAmount,
+        totalAmountPaid: openPlayPlayers.totalAmountPaid,
+        paymentMethod: openPlayPlayers.paymentMethod,
+        referenceNo: openPlayPlayers.referenceNo,
+        datePaid: openPlayPlayers.datePaid,
+        bookedIn: openPlayPlayers.bookedIn,
+        status: openPlayPlayers.status,
+        createdAt: openPlayPlayers.createdAt,
+        createdBy: openPlayPlayers.createdBy,
+        lastUpdatedBy: openPlayPlayers.lastUpdatedBy,
+        updatedDate: openPlayPlayers.updatedDate,
+        // Profile picture data from registered players
+        profilePictureUrl: registeredPlayers.profilePictureUrl,
+      })
+      .from(openPlayPlayers)
+      .leftJoin(registeredPlayers, eq(openPlayPlayers.registeredPlayerId, registeredPlayers.id))
+      .where(eq(openPlayPlayers.bookingId, bookingId));
+    
+    return result;
   }
 
   async getOpenPlayPlayer(id: string): Promise<OpenPlayPlayer | undefined> {
