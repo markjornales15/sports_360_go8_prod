@@ -61,7 +61,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
-import { Calendar, Users, ArrowLeft } from "lucide-react";
+import { Calendar, Users, ArrowLeft, X } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Booking, OpenPlayPlayer, InsertOpenPlayPlayer } from "@shared/schema";
 import { 
@@ -1761,6 +1761,40 @@ function OpenPlayDetailsContent() {
               }
             };
 
+            // Remove from Court handler - Maintains original queue position
+            const handleRemoveFromCourt = async (playerId: string, playerName: string, courtName: string) => {
+              try {
+                console.log(`Removing ${playerName} from ${courtName} - maintaining queue position`);
+                
+                const updateData = {
+                  status: "Ready",
+                  courtAssignment: null // Clear court assignment
+                  // Keep original queuePosition - do NOT change it
+                  // Keep original gamesPlayed - do NOT increment it
+                };
+                
+                const response = await apiRequest("PUT", `/api/open-play-players/${playerId}`, updateData);
+                console.log(`Remove from court response for ${playerName}:`, response);
+                
+                // Force cache invalidation to refresh UI
+                await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] });
+                await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
+                
+                toast({
+                  title: "Player Removed",
+                  description: `${playerName} removed from ${courtName} and returned to queue.`,
+                });
+                
+              } catch (error) {
+                console.error(`Remove from court error for ${playerName}:`, error);
+                toast({
+                  title: "Remove Player Error",
+                  description: "Failed to remove player from court. Please try again.",
+                  variant: "destructive",
+                });
+              }
+            };
+
             return (
           <div className="grid grid-cols-12 gap-6">
             {/* Left Side - Player Lists */}
@@ -1933,9 +1967,24 @@ function OpenPlayDetailsContent() {
                                 {player.level} - {player.gamesPlayed} games
                               </p>
                             </div>
-                            <Badge variant="secondary" className="text-xs">
-                              {player.status}
-                            </Badge>
+                            <div className="flex items-center gap-2">
+                              <Badge variant="secondary" className="text-xs">
+                                {player.status}
+                              </Badge>
+                              {/* Show X button only for "Picked" status players */}
+                              {player.status === "Picked" && (
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="text-muted-foreground hover:text-destructive"
+                                  onClick={() => handleRemoveFromCourt(player.id, player.playerName, court)}
+                                  data-testid={`button-remove-${player.id}`}
+                                  aria-label="Remove from court"
+                                >
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         ))}
                         
