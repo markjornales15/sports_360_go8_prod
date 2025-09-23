@@ -1772,7 +1772,7 @@ function OpenPlayDetailsContent() {
                               <div className="flex-1 min-w-0">
                                 <p className="font-medium text-sm truncate">{player.playerName}</p>
                                 <p className="text-xs text-muted-foreground">
-                                  ₱{player.opFee}
+                                  {player.level} - {player.gamesPlayed} games
                                 </p>
                               </div>
                             </div>
@@ -2663,7 +2663,7 @@ function CourtAssignmentInterface({
                             <div>
                               <p className="text-sm font-medium">{player.name}</p>
                               <p className="text-xs text-muted-foreground">
-                                ₱{player.opFee}
+                                {player.level} - {player.gamesPlayed} games
                               </p>
                             </div>
                             <Button
@@ -2846,7 +2846,7 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayer[] }) {
                           <div className="flex-1 min-w-0">
                             <p className="font-medium text-sm truncate">{player.playerName}</p>
                             <p className="text-xs text-muted-foreground">
-                              ₱{player.opFee}
+                              {player.level} - {player.gamesPlayed} games
                             </p>
                           </div>
                         </div>
