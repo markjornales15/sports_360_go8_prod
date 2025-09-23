@@ -3045,16 +3045,10 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayerWithProf
                       >
                         <div className="flex items-center space-x-2">
                           <Avatar className="h-6 w-6">
-                            {player.profilePictureUrl ? (
-                              <img 
-                                src={player.profilePictureUrl}
-                                alt={`${player.playerName} profile picture`}
-                                className="h-6 w-6 rounded-full object-cover"
-                                onError={(e) => {
-                                  e.currentTarget.style.display = 'none';
-                                }}
-                              />
-                            ) : null}
+                            <AvatarImage 
+                              src={player.profilePictureUrl ? `${window.location.origin}${player.profilePictureUrl}` : ""} 
+                              alt={`${player.playerName} profile picture`}
+                            />
                             <AvatarFallback className="bg-green-100 text-green-600 text-xs">
                               {getInitials(player.playerName)}
                             </AvatarFallback>
