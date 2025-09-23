@@ -1435,7 +1435,30 @@ function OpenPlayDetailsContent() {
                   console.log(`✅ SUFFICIENT PLAYERS for ${courtName}: ${availablePlayers.length} available`);
                 }
                 
-                // Smart selection: Take up to 4 players with fair rotation
+                // ✅ FIX: Count existing active players on target court
+                const existingActivePlayersOnCourt = players.filter(p => 
+                  (p.status === 'Picked' || p.status === 'In-Game') && 
+                  p.courtAssignment === courtName
+                );
+                
+                const playersNeeded = 4 - existingActivePlayersOnCourt.length;
+                
+                console.log(`🏓 COURT CAPACITY CHECK for ${courtName}:`);
+                console.log(`  - Existing active players: ${existingActivePlayersOnCourt.length}`);
+                console.log(`  - Players needed: ${playersNeeded}`);
+                console.log(`  - Existing player names:`, existingActivePlayersOnCourt.map(p => p.playerName));
+                
+                if (playersNeeded <= 0) {
+                  console.log(`✅ COURT FULL: ${courtName} already has ${existingActivePlayersOnCourt.length} players`);
+                  toast({
+                    title: "Court Full",
+                    description: `${courtName} already has 4 players assigned.`,
+                    variant: "destructive",
+                  });
+                  return;
+                }
+                
+                // Smart selection: Take only what's needed with fair rotation
                 const sortedPlayers = availablePlayers.sort((a, b) => {
                   // Primary sort: least games played first (fair rotation)
                   const gamesA = a.gamesPlayed || 0;
@@ -1446,8 +1469,8 @@ function OpenPlayDetailsContent() {
                   return a.playerName.localeCompare(b.playerName);
                 });
                 
-                // 🚨 GUARANTEED SUCCESS: Take what we can get (1-4 players)
-                const selectedPlayers = sortedPlayers.slice(0, Math.min(4, availablePlayers.length));
+                // ✅ SMART SELECTION: Take only the number of players needed
+                const selectedPlayers = sortedPlayers.slice(0, Math.min(playersNeeded, availablePlayers.length));
                 
                 console.log(`🎲 SELECTED PLAYERS for ${courtName}:`, selectedPlayers.map(p => ({
                   name: p.playerName,
