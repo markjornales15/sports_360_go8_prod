@@ -661,7 +661,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check capacity and waitlist logic
       const currentCount = await storage.getRegistrationCountByBooking(bookingId);
-      let registrationData = {
+      let registrationData: any = {
         registeredPlayerId: playerId,
         bookingId,
         status: "registered" as const,
@@ -671,7 +671,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (booking.maxPlayers && currentCount >= booking.maxPlayers) {
         if (booking.allowWaitlist) {
           registrationData.status = "waitlisted";
-          (registrationData as any).waitlistPosition = currentCount - booking.maxPlayers + 1;
+          registrationData.waitlistPosition = currentCount - booking.maxPlayers + 1;
         } else {
           return res.status(400).json({ error: "Session is full" });
         }
@@ -690,7 +690,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const objectStorageService = new ObjectStorageService();
       const uploadURL = await objectStorageService.getObjectEntityUploadURL();
-      res.json({ uploadURL });
+      
+      // Convert the upload URL to the viewing URL
+      const viewingURL = objectStorageService.normalizeObjectEntityPath(uploadURL);
+      
+      res.json({ uploadURL, viewingURL });
     } catch (error) {
       console.error("Upload URL error:", error);
       res.status(500).json({ error: "Failed to get upload URL" });

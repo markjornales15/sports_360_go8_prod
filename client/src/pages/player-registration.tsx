@@ -55,14 +55,15 @@ export default function PlayerRegistration() {
     return {
       method: "PUT" as const,
       url: data.uploadURL,
+      viewingURL: data.viewingURL,
     };
   };
 
   const handleUploadComplete = async (result: any) => {
     if (result.successful && result.successful.length > 0) {
-      const uploadUrl = result.successful[0].uploadURL;
-      setProfilePictureUrl(uploadUrl);
-      form.setValue("profilePictureUrl", uploadUrl);
+      const viewingUrl = result.successful[0].viewingURL;
+      setProfilePictureUrl(viewingUrl);
+      form.setValue("profilePictureUrl", viewingUrl);
       
       toast({
         title: "Profile Picture Uploaded",

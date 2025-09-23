@@ -9,7 +9,7 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AppHeader } from "@/components/app-header";
 import { AppSidebar } from "@/components/app-sidebar";
-import { PlayerAuthProvider } from "@/contexts/PlayerAuthContext";
+import { PlayerAuthProvider, usePlayerAuth } from "@/contexts/PlayerAuthContext";
 import Home from "@/pages/home";
 import UserManagement from "@/pages/user-management";
 import OpenPlayManagement from "@/pages/open-play-management";
@@ -17,6 +17,7 @@ import OpenPlayDetails from "@/pages/open-play-details";
 import Login from "@/pages/login";
 import PlayerRegistration from "@/pages/player-registration";
 import PlayerLogin from "@/pages/player-login";
+import PlayerDashboard from "@/pages/player-dashboard";
 import PublicSchedule from "@/pages/public-schedule";
 import NotFound from "@/pages/not-found";
 
@@ -74,12 +75,18 @@ function AuthenticatedRoutes() {
 }
 
 function Router() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated: isAdminAuthenticated, isLoading: isAdminLoading } = useAuth();
+  const { isAuthenticated: isPlayerAuthenticated, isLoading: isPlayerLoading } = usePlayerAuth();
 
-  console.log("Router state:", { isAuthenticated, isLoading });
+  console.log("Router state:", { 
+    isAdminAuthenticated, 
+    isAdminLoading, 
+    isPlayerAuthenticated, 
+    isPlayerLoading 
+  });
 
   // Show loading screen only briefly during initial auth check
-  if (isLoading) {
+  if (isAdminLoading || isPlayerLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-yellow-100">
         <div className="text-center">
@@ -90,51 +97,64 @@ function Router() {
     );
   }
 
-  // If not authenticated, show public routes including login
-  if (!isAuthenticated) {
+  // Admin authenticated routes
+  if (isAdminAuthenticated) {
+    const style = {
+      "--sidebar-width": "16rem",
+      "--sidebar-width-icon": "3rem",
+    };
+
+    return (
+      <SidebarProvider style={style as React.CSSProperties}>
+        <div className="flex h-screen w-full bg-background">
+          {/* Sidebar */}
+          <AppSidebar />
+          
+          {/* Main content area */}
+          <div className="flex flex-1 flex-col overflow-hidden">
+            {/* Header */}
+            <AppHeader />
+            
+            {/* Page content */}
+            <main className="flex-1 overflow-auto">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+                <Switch>
+                  <Route path="/" component={Home} />
+                  <Route path="/users" component={UserManagement} />
+                  <Route path="/open-play/:id" component={OpenPlayDetails} />
+                  <Route path="/open-play" component={OpenPlayManagement} />
+                  <Route component={NotFound} />
+                </Switch>
+              </div>
+            </main>
+          </div>
+        </div>
+      </SidebarProvider>
+    );
+  }
+
+  // Player authenticated routes
+  if (isPlayerAuthenticated) {
     return (
       <div className="min-h-screen bg-background">
         <Switch>
-          <Route path="/player-registration" component={PlayerRegistration} />
-          <Route path="/player-login" component={PlayerLogin} />
+          <Route path="/player-dashboard" component={PlayerDashboard} />
           <Route path="/public-schedule" component={PublicSchedule} />
-          <Route component={Login} /> {/* Default to admin login */}
+          <Route component={PlayerDashboard} /> {/* Default to player dashboard */}
         </Switch>
       </div>
     );
   }
 
-  const style = {
-    "--sidebar-width": "16rem",
-    "--sidebar-width-icon": "3rem",
-  };
-
+  // Public routes (neither admin nor player authenticated)
   return (
-    <SidebarProvider style={style as React.CSSProperties}>
-      <div className="flex h-screen w-full bg-background">
-        {/* Sidebar */}
-        <AppSidebar />
-        
-        {/* Main content area */}
-        <div className="flex flex-1 flex-col overflow-hidden">
-          {/* Header */}
-          <AppHeader />
-          
-          {/* Page content */}
-          <main className="flex-1 overflow-auto">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-              <Switch>
-                <Route path="/" component={Home} />
-                <Route path="/users" component={UserManagement} />
-                <Route path="/open-play/:id" component={OpenPlayDetails} />
-                <Route path="/open-play" component={OpenPlayManagement} />
-                <Route component={NotFound} />
-              </Switch>
-            </div>
-          </main>
-        </div>
-      </div>
-    </SidebarProvider>
+    <div className="min-h-screen bg-background">
+      <Switch>
+        <Route path="/player-registration" component={PlayerRegistration} />
+        <Route path="/player-login" component={PlayerLogin} />
+        <Route component={Login} /> {/* Default to admin login */}
+      </Switch>
+    </div>
   );
 }
 

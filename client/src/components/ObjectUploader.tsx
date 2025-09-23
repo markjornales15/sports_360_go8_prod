@@ -8,6 +8,7 @@ interface ObjectUploaderProps {
   onGetUploadParameters: () => Promise<{
     method: "PUT";
     url: string;
+    viewingURL?: string;
   }>;
   onComplete?: (result: any) => void;
   buttonClassName?: string;
@@ -41,7 +42,7 @@ export function ObjectUploader({
 
     setIsUploading(true);
     try {
-      const { method, url } = await onGetUploadParameters();
+      const { method, url, viewingURL } = await onGetUploadParameters();
       
       const response = await fetch(url, {
         method,
@@ -53,7 +54,7 @@ export function ObjectUploader({
 
       if (response.ok) {
         onComplete?.({ 
-          successful: [{ uploadURL: url, name: file.name }], 
+          successful: [{ uploadURL: url, viewingURL: viewingURL, name: file.name }], 
           failed: [] 
         });
       } else {

@@ -36,9 +36,9 @@ export default function PlayerLogin() {
       
       toast({
         title: "Login Successful!",
-        description: "Welcome back! Redirecting to schedule...",
+        description: "Welcome back! Redirecting to dashboard...",
       });
-      setLocation("/public-schedule");
+      setLocation("/player-dashboard");
     } catch (error: any) {
       toast({
         title: "Login Failed",
