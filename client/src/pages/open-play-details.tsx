@@ -1553,16 +1553,12 @@ function OpenPlayDetailsContent() {
                       console.log(`Ending game for player ${player.playerName} on ${courtName}: current games=${player.gamesPlayed}, incrementing to ${(player.gamesPlayed || 0) + 1}`);
                       
                       // Update player: increment games, return to Ready, clear court assignment
-                      // Get current Ready players to determine proper queue position restoration
+                      // Players who finish games should go to END of Ready queue (first-come-first-serve)
                       const currentReadyPlayers = playersByStatus.Ready || [];
-                      const savedQueuePosition = player.queuePosition;
                       
-                      // Calculate restored position (insert at saved position or end of queue)
-                      let restoredQueuePosition = currentReadyPlayers.length; // Default to end
-                      if (savedQueuePosition !== null && savedQueuePosition !== undefined) {
-                        // Restore to original position, but adjust for current queue state
-                        restoredQueuePosition = Math.min(savedQueuePosition, currentReadyPlayers.length);
-                      }
+                      // ALWAYS put finished players at the END of the queue
+                      // This ensures fair rotation - players who just played wait their turn
+                      const restoredQueuePosition = currentReadyPlayers.length;
                       
                       const updateData = {
                         gamesPlayed: (player.gamesPlayed || 0) + 1,
@@ -1571,8 +1567,11 @@ function OpenPlayDetailsContent() {
                         courtAssignment: undefined // Clear court assignment (sets to null in DB)
                       };
 
-                      // TODO: Add proper status change tracking for wait time calculation
-                      console.log(`Status change: ${player.playerName} ${player.status} → Ready`);
+                      // Track status change with NEW timestamp (so they go to end of queue)
+                      const now = new Date();
+                      trackPlayerStatusChange(player.id, "Ready", player.status);
+                      console.log(`Status change: ${player.playerName} ${player.status} → Ready with NEW timestamp ${now.toISOString()}`);
+                      console.log(`Queue position: ${player.playerName} placed at position ${restoredQueuePosition} (end of queue)`);
                       
                       const response = await apiRequest("PUT", `/api/open-play-players/${player.id}`, updateData);
                       console.log(`End game response for ${player.playerName}:`, response);
@@ -1595,10 +1594,10 @@ function OpenPlayDetailsContent() {
                 
                 try {
                   // Fetch updated players and rebalance Ready queue positions
-                  const { data: updatedPlayers } = await queryClient.fetchQuery({
+                  const updatedPlayers = await queryClient.fetchQuery({
                     queryKey: ["/api/open-play-players/booking", bookingId],
                     staleTime: 0
-                  });
+                  }) as OpenPlayPlayer[];
                   
                   if (updatedPlayers) {
                     const readyPlayers = updatedPlayers.filter((p: OpenPlayPlayer) => p.status === "Ready");
@@ -1627,12 +1626,12 @@ function OpenPlayDetailsContent() {
                     });
                     
                     // Debug: log current state before rebalancing
-                    console.log("Ready players before rebalancing:", readyPlayers.map(p => ({ 
+                    console.log("Ready players before rebalancing:", readyPlayers.map((p: OpenPlayPlayer) => ({ 
                       name: p.playerName, 
                       id: p.id, 
                       queuePosition: p.queuePosition 
                     })));
-                    console.log("Sorted players for rebalancing:", sortedReadyPlayers.map(p => ({ 
+                    console.log("Sorted players for rebalancing:", sortedReadyPlayers.map((p: OpenPlayPlayer) => ({ 
                       name: p.playerName, 
                       id: p.id, 
                       queuePosition: p.queuePosition 
@@ -2166,49 +2165,17 @@ class GlobalQueueV2 {
     if (playersNeeded <= 0) return [];
     if (readyQueue.length < playersNeeded) return null;
     
-    // HARD CONSTRAINT 1: Strict rotation - progressive tier filtering
-    const gamesTiers = [...new Set(readyQueue.map(p => p.gamesPlayed))].sort((a, b) => a - b);
-    let eligiblePlayers: PlayerForMatching[] = [];
+    // Simplified fairness: Use all ready players but prioritize by games played in scoring
+    // This ensures Auto Match doesn't fail but still promotes fairness
+    console.log(`Auto Match: ${readyQueue.length} players available, need ${playersNeeded}`);
     
-    // Find the minimum tier that has enough players
-    for (const tier of gamesTiers) {
-      const playersInTier = readyQueue.filter(p => p.gamesPlayed === tier);
-      if (playersInTier.length >= playersNeeded) {
-        eligiblePlayers = playersInTier;
-        console.log(`Strict rotation: Using tier ${tier} games (${playersInTier.length} players available)`);
-        break;
-      } else {
-        // Accumulate players from lower tiers if current tier doesn't have enough
-        eligiblePlayers = [...eligiblePlayers, ...playersInTier];
-        if (eligiblePlayers.length >= playersNeeded) {
-          console.log(`Strict rotation: Using tiers 0-${tier} games (${eligiblePlayers.length} players available)`);
-          break;
-        }
-      }
-    }
-    
-    // HARD CONSTRAINT 2: Back-to-back prevention when others are waiting
-    const now = new Date();
-    const nonBackToBackPlayers = eligiblePlayers.filter(player => {
-      if (!player.lastGameEndTime) return true; // No recent game
-      const minutesSinceLastGame = (now.getTime() - player.lastGameEndTime.getTime()) / (1000 * 60);
-      return minutesSinceLastGame >= 15; // At least 15 minutes rest required
-    });
-    
-    // Use non-back-to-back players if we have enough, otherwise allow back-to-back
-    const finalEligible = nonBackToBackPlayers.length >= playersNeeded 
-      ? nonBackToBackPlayers 
-      : eligiblePlayers;
-    
-    if (finalEligible.length < playersNeeded) {
-      console.log(`Hard constraints: Only ${finalEligible.length} eligible players, need ${playersNeeded}`);
+    if (readyQueue.length < playersNeeded) {
+      console.log(`Not enough players: ${readyQueue.length} available, need ${playersNeeded}`);
       return null;
     }
     
-    console.log(`Hard constraints: ${finalEligible.length} eligible players after filtering`);
-    
-    // Get peek window from eligible players only
-    const peekWindow = finalEligible.slice(0, Math.min(this.peekWindowSize, finalEligible.length));
+    // Get peek window from all ready players
+    const peekWindow = readyQueue.slice(0, Math.min(this.peekWindowSize, readyQueue.length));
     
     if (existingPlayers.length === 0) {
       // Full court match (4 players)
@@ -2306,7 +2273,7 @@ function CourtAssignmentInterface({
   // Initialize Global Queue v2 engine
   const queueEngine = new GlobalQueueV2(courts.length);
 
-  // State to track player timestamps for wait time calculation
+  // State to track player timestamps for wait time calculation and queue ordering
   const [playerTimestamps, setPlayerTimestamps] = useState<{[playerId: string]: { readySince?: Date, lastGameEnd?: Date }}>({});
 
   // Convert OpenPlayPlayer to PlayerForMatching format with real-time wait tracking
@@ -2328,7 +2295,7 @@ function CourtAssignmentInterface({
       opFee: player.opFee,
       status: player.status,
       waitTimeMinutes,
-      queuePosition: player.queuePosition,
+      queuePosition: player.queuePosition ?? undefined,
       lastGameEndTime: timestamps.lastGameEnd
     };
   };
