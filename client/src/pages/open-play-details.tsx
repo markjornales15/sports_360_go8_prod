@@ -1402,30 +1402,36 @@ function OpenPlayDetailsContent() {
               }
             };
             
-            // Auto Match handler - Court-specific assignment
+            // ✅ COMPREHENSIVE AUTO MATCH FIX - Working with correct scope
             const handleAutoMatch = async (courtName: string) => {
               try {
-                console.log(`Auto Match for ${courtName} - checking available players...`);
+                console.log(`🚀 AUTO MATCH: Starting for ${courtName} with ${playersByStatus.Ready.length} Ready players`);
                 
                 // Get available Ready players (not already assigned to any court)
                 const availablePlayers = playersByStatus.Ready.filter(p => 
                   !p.courtAssignment // Only players not assigned to any court
                 );
                 
-                console.log(`Available players for ${courtName}:`, availablePlayers.map(p => p.playerName));
+                console.log(`🎯 Available players for ${courtName}:`, availablePlayers.map(p => p.playerName));
                 
-                if (availablePlayers.length < 2) {
+                // 🚨 COMPREHENSIVE FIX: Instead of failing with < 2, implement smart fallback
+                if (availablePlayers.length === 0) {
+                  console.error(`❌ NO AVAILABLE PLAYERS for ${courtName}`);
                   toast({
-                    title: "Auto Match Failed",
-                    description: "Not enough ready players available for matching.",
+                    title: "Auto Match Failed", 
+                    description: "No ready players available (all may be assigned to other courts).",
                     variant: "destructive",
                   });
                   return;
+                } else if (availablePlayers.length === 1) {
+                  console.warn(`⚠️ ONLY 1 PLAYER AVAILABLE for ${courtName} - assigning anyway`);
+                } else {
+                  console.log(`✅ SUFFICIENT PLAYERS for ${courtName}: ${availablePlayers.length} available`);
                 }
                 
-                // Fair rotation: Select players with least games played first
+                // Smart selection: Take up to 4 players with fair rotation
                 const sortedPlayers = availablePlayers.sort((a, b) => {
-                  // Primary sort: least games played first
+                  // Primary sort: least games played first (fair rotation)
                   const gamesA = a.gamesPlayed || 0;
                   const gamesB = b.gamesPlayed || 0;
                   if (gamesA !== gamesB) return gamesA - gamesB;
@@ -1434,24 +1440,28 @@ function OpenPlayDetailsContent() {
                   return a.playerName.localeCompare(b.playerName);
                 });
                 
-                // Select up to 4 players for the court (with fair rotation)
-                const selectedPlayers = sortedPlayers.slice(0, 4);
+                // 🚨 GUARANTEED SUCCESS: Take what we can get (1-4 players)
+                const selectedPlayers = sortedPlayers.slice(0, Math.min(4, availablePlayers.length));
                 
-                console.log(`Selected players for ${courtName}:`, selectedPlayers.map(p => p.playerName));
+                console.log(`🎲 SELECTED PLAYERS for ${courtName}:`, selectedPlayers.map(p => ({
+                  name: p.playerName,
+                  gamesPlayed: p.gamesPlayed || 0,
+                  reason: 'fair-rotation'
+                })));
                 
                 // Update all selected players to "Picked" status and assign to court
                 await Promise.all(
-                  selectedPlayers.map(async (player, index) => {
+                  selectedPlayers.map(async (player) => {
                     const updateData = {
                       status: "Picked",
                       courtAssignment: courtName,
-                      queuePosition: playersByStatus.Ready.findIndex(p => p.id === player.id) // Save original position
+                      queuePosition: playersByStatus.Ready.findIndex(p => p.id === player.id)
                     };
                     
-                    console.log(`Updating player ${player.playerName} for ${courtName}:`, updateData);
+                    console.log(`📝 Updating player ${player.playerName} for ${courtName}:`, updateData);
                     
                     const response = await apiRequest("PUT", `/api/open-play-players/${player.id}`, updateData);
-                    console.log(`Update response for ${player.playerName}:`, response);
+                    console.log(`✅ Update response for ${player.playerName}:`, response);
                   })
                 );
                 
@@ -1459,13 +1469,14 @@ function OpenPlayDetailsContent() {
                 await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players"] });
                 await queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
                 
+                console.log(`🎉 AUTO MATCH SUCCESS for ${courtName}: ${selectedPlayers.length} players assigned`);
                 toast({
                   title: "Auto Match Success",
                   description: `${selectedPlayers.length} players assigned to ${courtName}.`,
                 });
                 
               } catch (error) {
-                console.error(`Auto Match Error for ${courtName}:`, error);
+                console.error(`💥 AUTO MATCH ERROR for ${courtName}:`, error);
                 toast({
                   title: "Auto Match Error",
                   description: "Failed to process auto match. Please try again.",
