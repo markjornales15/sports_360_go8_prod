@@ -1407,9 +1407,13 @@ function OpenPlayDetailsContent() {
               try {
                 console.log(`🚀 AUTO MATCH: Starting for ${courtName} with ${playersByStatus.Ready.length} Ready players`);
                 
-                // Get available Ready players (not already assigned to any court)
+                // Get available Ready players (exclude only those actively Picked/In-Game on other courts)
+                const playersOnOtherCourts = players.filter(p => 
+                  (p.status === "Picked" || p.status === "In-Game") && p.courtAssignment !== courtName
+                ).map(p => p.id);
+                
                 const availablePlayers = playersByStatus.Ready.filter(p => 
-                  !p.courtAssignment // Only players not assigned to any court
+                  !playersOnOtherCourts.includes(p.id) // Only exclude if actively playing elsewhere
                 );
                 
                 console.log(`🎯 Available players for ${courtName}:`, availablePlayers.map(p => p.playerName));
