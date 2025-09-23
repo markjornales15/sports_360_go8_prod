@@ -309,9 +309,32 @@ function OpenPlayDetailsContent() {
   // Update player status via context menu
   const updatePlayerStatusFromMenu = async (playerId: string, newStatus: string) => {
     try {
-      await apiRequest("PUT", `/api/open-play-players/${playerId}`, {
-        status: newStatus
-      });
+      // Find the current player to check their current status
+      const currentPlayer = players.find(p => p.id === playerId);
+      let updateData: any = { status: newStatus };
+
+      // If player is moving from "Resting" or "End-Game" to "Ready", place them at end of queue
+      if (newStatus === "Ready" && currentPlayer && (currentPlayer.status === "Resting" || currentPlayer.status === "End-Game")) {
+        console.log(`🔄 Player ${currentPlayer.playerName} returning from ${currentPlayer.status} to Ready - calculating queue position`);
+        
+        // Fetch fresh data to calculate correct queue positions
+        const currentPlayers = await queryClient.fetchQuery({
+          queryKey: ["/api/open-play-players/booking", bookingId],
+          staleTime: 0
+        }) as OpenPlayPlayer[];
+        
+        // Find the maximum queue_position across ALL players for this booking
+        const positions = currentPlayers.map(p => p.queuePosition).filter((n): n is number => n != null);
+        const maxQueuePosition = positions.length ? Math.max(...positions) : 0;
+        const nextQueuePosition = maxQueuePosition + 1;
+        
+        console.log(`📊 Queue positioning: ${currentPlayer.playerName} → position ${nextQueuePosition} (end of queue)`);
+        
+        // Include queue position in update data
+        updateData.queuePosition = nextQueuePosition;
+      }
+
+      await apiRequest("PUT", `/api/open-play-players/${playerId}`, updateData);
       queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
       toast({
         title: "Success",
