@@ -133,6 +133,12 @@ function OpenPlayDetailsContent() {
   const { data: players = [], isLoading: isLoadingPlayers } = useQuery<OpenPlayPlayerWithProfile[]>({
     queryKey: ["/api/open-play-players/booking", bookingId],
     enabled: !!bookingId,
+    onSuccess: (data) => {
+      console.log("🖼️ Frontend received player data:");
+      data.forEach(player => {
+        console.log(`  - ${player.playerName}: ${player.profilePictureUrl || 'NO URL'}`);
+      });
+    }
   });
 
   // Add player form

@@ -387,6 +387,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { bookingId } = req.params;
       const players = await storage.getOpenPlayPlayersByBookingWithProfiles(bookingId);
+      
+      // Debug: Check profile picture data
+      console.log("🖼️ API Response Debug - Players with profile data:");
+      players.forEach(player => {
+        console.log(`  - ${player.playerName}: ${player.profilePictureUrl || 'NO URL'}`);
+      });
+      
       res.json(players);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch open play players" });
