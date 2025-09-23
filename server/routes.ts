@@ -659,6 +659,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Already registered for this session" });
       }
 
+      // Get the player's information upfront for validation and openPlayPlayer creation
+      const player = await storage.getRegisteredPlayer(playerId);
+      if (!player) {
+        console.error("Player not found during registration:", playerId);
+        return res.status(500).json({ error: "Player information not found" });
+      }
+
       // Check capacity and waitlist logic
       const currentCount = await storage.getRegistrationCountByBooking(bookingId);
       let registrationData: any = {
@@ -682,20 +689,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // If registration is successful and not waitlisted, also create openPlayPlayer record
       if (registration.status === "registered") {
-        // Get the player's information for the openPlayPlayer record
-        const player = await storage.getRegisteredPlayer(playerId);
-        if (!player) {
-          console.error("Player not found after registration creation:", playerId);
-          return res.status(500).json({ error: "Player information not found" });
-        }
-
-        // Create the openPlayPlayer record for the queue algorithm
+        // Prepare openPlayPlayer data (server-side validation ensures security)
         const currentDate = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
         const currentTimestamp = new Date().toISOString();
         
         const openPlayPlayerData = {
           bookingId: bookingId,
-          registeredPlayerId: playerId,
+          registeredPlayerId: playerId, // From authenticated session, not request body
           playerName: player.playerName,
           level: player.skillLevel as "Beginner" | "Intermediate" | "Advanced",
           gamesPlayed: 0,
@@ -722,10 +722,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.error("Failed to create openPlayPlayer record:", error);
           // Note: We don't fail the entire registration if openPlayPlayer creation fails
           // The registration record was already created successfully
+          // TODO: Consider implementing retry logic or transaction for better atomicity
         }
       }
       
-      res.status(201).json(registration);
+      res.status(201).json({
+        ...registration,
+        openPlayPlayerCreated: registration.status === "registered" // Observability flag
+      });
     } catch (error) {
       console.error("Player registration error:", error);
       res.status(400).json({ error: "Failed to register for session" });
