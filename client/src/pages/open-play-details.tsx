@@ -2099,41 +2099,48 @@ function OpenPlayDetailsContent() {
       {/* Context Menu */}
       {contextMenu.visible && contextMenu.player && (
         <div
+          role="menu"
+          aria-label={`Player menu for ${contextMenu.player.playerName}`}
           className="fixed bg-background border border-border rounded-md shadow-lg z-50 min-w-48"
           style={{
             left: contextMenu.x,
             top: contextMenu.y,
           }}
           onClick={(e) => e.stopPropagation()}
+          data-testid="context-menu"
         >
           <div className="p-2">
-            <div className="text-sm font-medium text-foreground mb-2 px-2 py-1">
+            <div className="text-sm font-medium text-foreground mb-2 px-2 py-1" aria-hidden="true">
               {contextMenu.player.playerName}
             </div>
-            <div className="border-t border-border mb-2"></div>
+            <div className="border-t border-border mb-2" aria-hidden="true"></div>
             
             {/* Skill Level Options */}
-            <div className="text-xs text-muted-foreground px-2 py-1 mb-1">Update Skill Level</div>
+            <div className="text-xs text-muted-foreground px-2 py-1 mb-1" aria-hidden="true">Update Skill Level</div>
             {["Beginner", "Intermediate", "Advanced"].map((level) => (
               <button
                 key={level}
+                role="menuitem"
+                aria-label={`Set skill level to ${level}`}
                 className="w-full text-left px-2 py-1 text-sm hover-elevate rounded-sm"
-                onClick={() => updatePlayerSkill(contextMenu.player!.id, level)}
+                onClick={() => contextMenu.player && updatePlayerSkill(contextMenu.player.id, level)}
                 data-testid={`context-skill-${level.toLowerCase()}`}
               >
                 {level} {contextMenu.player.level === level && "✓"}
               </button>
             ))}
             
-            <div className="border-t border-border my-2"></div>
+            <div className="border-t border-border my-2" aria-hidden="true"></div>
             
             {/* Status Options */}
-            <div className="text-xs text-muted-foreground px-2 py-1 mb-1">Update Status</div>
+            <div className="text-xs text-muted-foreground px-2 py-1 mb-1" aria-hidden="true">Update Status</div>
             {["Ready", "Resting", "End-Game"].map((status) => (
               <button
                 key={status}
+                role="menuitem"
+                aria-label={`Set status to ${status}`}
                 className="w-full text-left px-2 py-1 text-sm hover-elevate rounded-sm"
-                onClick={() => updatePlayerStatusFromMenu(contextMenu.player!.id, status)}
+                onClick={() => contextMenu.player && updatePlayerStatusFromMenu(contextMenu.player.id, status)}
                 data-testid={`context-status-${status.toLowerCase().replace('-', '')}`}
               >
                 {status} {contextMenu.player.status === status && "✓"}
