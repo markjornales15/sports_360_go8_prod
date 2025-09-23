@@ -2107,12 +2107,10 @@ function OpenPlayDetailsContent() {
                           <div key={player.id} className="flex items-center justify-between bg-background p-2 rounded border">
                             <div className="flex items-center space-x-2 flex-1 min-w-0">
                               <Avatar className="h-6 w-6">
-                                {player.profilePictureUrl && (
-                                  <AvatarImage 
-                                    src={player.profilePictureUrl} 
-                                    alt={`${player.playerName} profile picture`}
-                                  />
-                                )}
+                                <AvatarImage 
+                                  src={player.profilePictureUrl || ""} 
+                                  alt={`${player.playerName} profile picture`}
+                                />
                                 <AvatarFallback className="bg-primary/10 text-primary text-xs">
                                   {getInitials(player.playerName)}
                                 </AvatarFallback>
@@ -3054,8 +3052,6 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayerWithProf
                             <AvatarImage 
                               src={player.profilePictureUrl || ""} 
                               alt={`${player.playerName} profile picture`}
-                              onError={() => console.log(`🔴 Image failed to load for ${player.playerName}: ${player.profilePictureUrl}`)}
-                              onLoad={() => console.log(`✅ Image loaded for ${player.playerName}: ${player.profilePictureUrl}`)}
                             />
                             <AvatarFallback className="bg-green-100 text-green-600 text-xs">
                               {getInitials(player.playerName)}
