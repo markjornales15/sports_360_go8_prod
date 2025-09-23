@@ -1894,7 +1894,12 @@ function OpenPlayDetailsContent() {
                           .filter(p => (p.status === "Picked" || p.status === "In-Game") && p.courtAssignment === court)
                           .map(player => (
                           <div key={player.id} className="flex items-center justify-between bg-background p-2 rounded border">
-                            <span className="text-sm">{player.playerName}</span>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium truncate">{player.playerName}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {player.level} - {player.gamesPlayed} games
+                              </p>
+                            </div>
                             <Badge variant="secondary" className="text-xs">
                               {player.status}
                             </Badge>
