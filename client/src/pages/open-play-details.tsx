@@ -2257,13 +2257,133 @@ class GlobalQueueV2 {
       return null;
     }
     
-    // 🔄 QUEUE POSITION PRIORITY: Always respect queue order for fairness
-    const selectedPlayers = readyQueue.slice(0, playersNeeded);
-    console.log(`🔄 QUEUE PRIORITY: Selecting first ${playersNeeded} players by queue_position:`);
+    // 🔒 ABSOLUTE QUEUE FAIRNESS: "First come, first play" - never skip players for skill reasons
+    // Skill balancing only affects team arrangement (which players on Team A vs Team B)
+    
+    const eligiblePlayers = this.filterEligiblePlayersWithBackToBack(readyQueue);
+    
+    if (eligiblePlayers.length < playersNeeded) {
+      console.log(`🔄 FALLBACK: Insufficient eligible players (${eligiblePlayers.length}), using strict queue order`);
+      return readyQueue.slice(0, playersNeeded);
+    }
+    
+    // STRICT SELECTION: Always take the first N eligible players - no exceptions
+    const selectedPlayers = eligiblePlayers.slice(0, playersNeeded);
+    
+    console.log(`🔒 ABSOLUTE FAIRNESS: Selected first ${playersNeeded} eligible players by queue position`);
     selectedPlayers.forEach((player, index) => {
-      console.log(`🔄   ${index + 1}. ${player.name} (queue_position: ${player.queuePosition ?? 'undefined'})`);
+      console.log(`🔒   ${index + 1}. ${player.name} (pos: ${player.queuePosition ?? 'undefined'}, level: ${player.level})`);
     });
+    
+    // 🎯 SKILL OPTIMIZATION: Only optimize team arrangement, not player selection
+    if (selectedPlayers.length === 4 && existingPlayers.length === 0) {
+      const optimizedTeams = this.optimizeTeamArrangement(selectedPlayers);
+      if (optimizedTeams) {
+        console.log(`⚖️ TEAM OPTIMIZATION: Arranged as ${optimizedTeams.teamA.map(p => p.name).join('+')} vs ${optimizedTeams.teamB.map(p => p.name).join('+')}`);
+        return [...optimizedTeams.teamA, ...optimizedTeams.teamB];
+      }
+    }
+    
+    console.log(`✅ FINAL SELECTION: ${selectedPlayers.map(p => `${p.name}(${p.level})`).join(', ')}`);
     return selectedPlayers;
+  }
+  
+  private filterEligiblePlayersWithBackToBack(players: PlayerForMatching[]): PlayerForMatching[] {
+    // TODO: Implement back-to-back rule when we have lastGameEndTime metadata
+    // For now, return all players but log the intent
+    console.log(`🚫 BACK-TO-BACK CHECK: No filtering applied yet (needs lastGameEndTime metadata)`);
+    return players;
+  }
+  
+  private optimizeTeamArrangement(fourPlayers: PlayerForMatching[]): { teamA: PlayerForMatching[], teamB: PlayerForMatching[] } | null {
+    if (fourPlayers.length !== 4) return null;
+    
+    const teamCombinations = this.generateTeamCombinations(fourPlayers);
+    
+    if (teamCombinations.length === 0) {
+      console.log(`⚖️ NO TEAM ARRANGEMENTS: Returning players in order`);
+      return { teamA: fourPlayers.slice(0, 2), teamB: fourPlayers.slice(2, 4) };
+    }
+    
+    let bestArrangement = teamCombinations[0];
+    let bestScore = this.calculateTeamArrangementScore(bestArrangement);
+    
+    console.log(`⚖️ EVALUATING TEAM ARRANGEMENTS:`);
+    for (const arrangement of teamCombinations.slice(0, 3)) { // Limit for performance
+      const score = this.calculateTeamArrangementScore(arrangement);
+      console.log(`⚖️   ${arrangement.teamA.map(p => p.level[0]).join('')} vs ${arrangement.teamB.map(p => p.level[0]).join('')}: score ${score}`);
+      
+      if (score < bestScore) {
+        bestScore = score;
+        bestArrangement = arrangement;
+      }
+    }
+    
+    return bestArrangement;
+  }
+  
+  private calculateTeamArrangementScore(arrangement: MatchResult): number {
+    const teamALevels = arrangement.teamA.map(p => p.level).sort();
+    const teamBLevels = arrangement.teamB.map(p => p.level).sort();
+    
+    // Start with skill balance score
+    const teamASkill = this.getTeamSkillSum(arrangement.teamA);
+    const teamBSkill = this.getTeamSkillSum(arrangement.teamB);
+    let score = Math.abs(teamASkill - teamBSkill) * 10;
+    
+    // Apply user's preference bonuses
+    // Same level teams (AAAA, IIII, BBBB) - strongest preference
+    if (this.isSameLevel(teamALevels) && this.isSameLevel(teamBLevels)) {
+      score -= 50;
+      console.log(`🎯 SAME-LEVEL BONUS: ${teamALevels.join('')} vs ${teamBLevels.join('')}`);
+    }
+    // Balanced mixed teams (A+I vs A+I, I+B vs I+B) - good preference  
+    else if (this.isBalancedMix(teamALevels, teamBLevels)) {
+      score -= 30;
+      console.log(`🎯 BALANCED-MIX BONUS: ${teamALevels.join('')} vs ${teamBLevels.join('')}`);
+    }
+    // A+B vs A+B (last resort) gets no bonus but isn't penalized
+    
+    return score;
+  }
+  
+  
+  
+  private isSameLevel(levels: string[]): boolean {
+    return levels.every(level => level === levels[0]);
+  }
+  
+  private isBalancedMix(teamA: string[], teamB: string[]): boolean {
+    const aStr = teamA.join('');
+    const bStr = teamB.join('');
+    
+    // Check for A+I vs A+I or I+B vs I+B patterns
+    return (aStr === bStr) && !this.isSameLevel(teamA);
+  }
+  
+  private getTeamSkillSum(team: PlayerForMatching[]): number {
+    return team.reduce((sum, player) => {
+      switch (player.level) {
+        case 'Advanced': return sum + 3;
+        case 'Intermediate': return sum + 2;
+        case 'Beginner': return sum + 1;
+        default: return sum + 2; // Default to intermediate
+      }
+    }, 0);
+  }
+  
+  // Helper method to generate combinations from a specific window of players
+  private generateCombinationsFromWindow(players: PlayerForMatching[], size: number): PlayerForMatching[][] {
+    if (size === 1) return players.map(item => [item]);
+    
+    const combinations: PlayerForMatching[][] = [];
+    for (let i = 0; i < players.length - size + 1; i++) {
+      const rest = this.generateCombinationsFromWindow(players.slice(i + 1), size - 1);
+      rest.forEach(combination => {
+        combinations.push([players[i], ...combination]);
+      });
+    }
+    return combinations;
   }
 }
 
