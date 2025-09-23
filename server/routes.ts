@@ -1,7 +1,9 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertBookingSchema, updateBookingSchema, insertUserSchema, updateUserSchema, resetPasswordSchema, insertOpenPlayPlayerSchema, updateOpenPlayPlayerSchema } from "@shared/schema";
+import { insertBookingSchema, updateBookingSchema, insertUserSchema, updateUserSchema, resetPasswordSchema, insertOpenPlayPlayerSchema, updateOpenPlayPlayerSchema, insertRegisteredPlayerSchema, updateRegisteredPlayerSchema, playerLoginSchema, insertPlayerRegistrationSchema, updatePlayerRegistrationSchema } from "@shared/schema";
+import bcrypt from "bcryptjs";
+import { ObjectStorageService } from "./objectStorage";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Helper function to remove password from user objects
@@ -475,6 +477,262 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete open play player" });
+    }
+  });
+
+  // ===============================
+  // PLAYER REGISTRATION ROUTES
+  // ===============================
+
+  // Player registration
+  app.post("/api/player-auth/register", async (req, res) => {
+    try {
+      const validatedData = insertRegisteredPlayerSchema.parse(req.body);
+      
+      // Check if email already exists
+      const existingPlayer = await storage.getRegisteredPlayerByEmail(validatedData.email);
+      if (existingPlayer) {
+        return res.status(400).json({ error: "Email already registered" });
+      }
+
+      // Hash password
+      const hashedPassword = await bcrypt.hash(validatedData.password, 10);
+
+      const player = await storage.createRegisteredPlayer({
+        ...validatedData,
+        password: hashedPassword,
+      });
+
+      // Remove password from response
+      const { password, ...playerWithoutPassword } = player;
+      res.status(201).json(playerWithoutPassword);
+    } catch (error) {
+      console.error("Player registration error:", error);
+      res.status(400).json({ error: "Invalid registration data" });
+    }
+  });
+
+  // Player login
+  app.post("/api/player-auth/login", async (req, res) => {
+    try {
+      const { email, password } = playerLoginSchema.parse(req.body);
+      
+      // Find player by email
+      const player = await storage.getRegisteredPlayerByEmail(email);
+      if (!player) {
+        return res.status(401).json({ error: "Invalid email or password" });
+      }
+
+      // Check password
+      const isValidPassword = await bcrypt.compare(password, player.password);
+      if (!isValidPassword) {
+        return res.status(401).json({ error: "Invalid email or password" });
+      }
+
+      // Create player session
+      (req as any).session = (req as any).session || {};
+      (req as any).session.playerId = player.id;
+      (req as any).session.playerName = player.playerName;
+
+      // Remove password from response
+      const { password: _, ...playerWithoutPassword } = player;
+      res.json({ player: playerWithoutPassword });
+    } catch (error) {
+      console.error("Player login error:", error);
+      res.status(400).json({ error: "Invalid login data" });
+    }
+  });
+
+  // Get current player info
+  app.get("/api/player-auth/me", async (req, res) => {
+    try {
+      const playerId = (req as any).session?.playerId;
+      if (!playerId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const player = await storage.getRegisteredPlayer(playerId);
+      if (!player) {
+        return res.status(401).json({ error: "Player not found" });
+      }
+
+      // Remove password from response
+      const { password: _, ...playerWithoutPassword } = player;
+      res.json({ player: playerWithoutPassword });
+    } catch (error) {
+      console.error("Get player info error:", error);
+      res.status(500).json({ error: "Failed to get player info" });
+    }
+  });
+
+  // Player logout
+  app.post("/api/player-auth/logout", async (req, res) => {
+    try {
+      if ((req as any).session) {
+        delete (req as any).session.playerId;
+        delete (req as any).session.playerName;
+      }
+      res.json({ message: "Logged out successfully" });
+    } catch (error) {
+      console.error("Player logout error:", error);
+      res.status(500).json({ error: "Failed to logout" });
+    }
+  });
+
+  // Get public schedule (all active Open Play bookings)
+  app.get("/api/public/schedule", async (req, res) => {
+    try {
+      const bookings = await storage.getBookings();
+      // Filter to only Open Play sessions that are active and in the future
+      const today = new Date().toISOString().split('T')[0];
+      const openPlayBookings = bookings.filter(b => 
+        b.rentalType === "Open Play" && 
+        b.status === "active" &&
+        b.date >= today
+      );
+      
+      // Add registration counts to each booking
+      const bookingsWithCounts = await Promise.all(
+        openPlayBookings.map(async (booking) => {
+          const registrationCount = await storage.getRegistrationCountByBooking(booking.id);
+          return {
+            ...booking,
+            registrationCount,
+            spotsAvailable: booking.maxPlayers ? booking.maxPlayers - registrationCount : null,
+            isFull: booking.maxPlayers ? registrationCount >= booking.maxPlayers : false
+          };
+        })
+      );
+      
+      res.json(bookingsWithCounts);
+    } catch (error) {
+      console.error("Get public schedule error:", error);
+      res.status(500).json({ error: "Failed to get schedule" });
+    }
+  });
+
+  // Player registration for sessions
+  app.post("/api/registrations", async (req, res) => {
+    try {
+      // Get authenticated player ID
+      const playerId = (req as any).session?.playerId;
+      if (!playerId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { bookingId } = req.body;
+      if (!bookingId) {
+        return res.status(400).json({ error: "Booking ID is required" });
+      }
+
+      // Check if booking exists and is Open Play
+      const booking = await storage.getBooking(bookingId);
+      if (!booking || booking.rentalType !== "Open Play") {
+        return res.status(400).json({ error: "Invalid session" });
+      }
+
+      // Check if player already registered for this session
+      const existingRegistration = await storage.getPlayerRegistrationsByBooking(bookingId);
+      const alreadyRegistered = existingRegistration.some(r => r.registeredPlayerId === playerId);
+      if (alreadyRegistered) {
+        return res.status(400).json({ error: "Already registered for this session" });
+      }
+
+      // Check capacity and waitlist logic
+      const currentCount = await storage.getRegistrationCountByBooking(bookingId);
+      let registrationData = {
+        registeredPlayerId: playerId,
+        bookingId,
+        status: "registered" as const,
+        paymentStatus: booking.isFree ? "free" as const : "pending" as const,
+      };
+
+      if (booking.maxPlayers && currentCount >= booking.maxPlayers) {
+        if (booking.allowWaitlist) {
+          registrationData.status = "waitlisted";
+          (registrationData as any).waitlistPosition = currentCount - booking.maxPlayers + 1;
+        } else {
+          return res.status(400).json({ error: "Session is full" });
+        }
+      }
+
+      const registration = await storage.createPlayerRegistration(registrationData);
+      res.status(201).json(registration);
+    } catch (error) {
+      console.error("Player registration error:", error);
+      res.status(400).json({ error: "Failed to register for session" });
+    }
+  });
+
+  // Object storage routes for profile pictures
+  app.post("/api/objects/upload", async (req, res) => {
+    try {
+      const objectStorageService = new ObjectStorageService();
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      res.json({ uploadURL });
+    } catch (error) {
+      console.error("Upload URL error:", error);
+      res.status(500).json({ error: "Failed to get upload URL" });
+    }
+  });
+
+  app.put("/api/profile-pictures", async (req, res) => {
+    try {
+      if (!req.body.profilePictureURL) {
+        return res.status(400).json({ error: "profilePictureURL is required" });
+      }
+
+      const playerId = (req as any).session?.playerId;
+      if (!playerId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const objectStorageService = new ObjectStorageService();
+      const objectPath = await objectStorageService.trySetObjectEntityAclPolicy(
+        req.body.profilePictureURL,
+        {
+          owner: playerId,
+          visibility: "public", // Profile pictures are public
+        }
+      );
+
+      // Update player's profile picture URL
+      await storage.updateRegisteredPlayer(playerId, {
+        profilePictureUrl: objectPath,
+      });
+
+      res.json({ objectPath });
+    } catch (error) {
+      console.error("Profile picture update error:", error);
+      res.status(500).json({ error: "Failed to update profile picture" });
+    }
+  });
+
+  // Get player's registrations
+  app.get("/api/my-registrations", async (req, res) => {
+    try {
+      const playerId = (req as any).session?.playerId;
+      if (!playerId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const registrations = await storage.getPlayerRegistrationsByPlayer(playerId);
+      res.json(registrations);
+    } catch (error) {
+      console.error("Get registrations error:", error);
+      res.status(500).json({ error: "Failed to get registrations" });
+    }
+  });
+
+  // Serve private objects
+  app.get("/objects/:objectPath(*)", async (req, res) => {
+    try {
+      const objectStorageService = new ObjectStorageService();
+      const objectFile = await objectStorageService.getObjectEntityFile(req.path);
+      objectStorageService.downloadObject(objectFile, res);
+    } catch (error) {
+      console.error("Object download error:", error);
+      res.status(404).json({ error: "Object not found" });
     }
   });
 

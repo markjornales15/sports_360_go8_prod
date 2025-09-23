@@ -9,11 +9,15 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AppHeader } from "@/components/app-header";
 import { AppSidebar } from "@/components/app-sidebar";
+import { PlayerAuthProvider } from "@/contexts/PlayerAuthContext";
 import Home from "@/pages/home";
 import UserManagement from "@/pages/user-management";
 import OpenPlayManagement from "@/pages/open-play-management";
 import OpenPlayDetails from "@/pages/open-play-details";
 import Login from "@/pages/login";
+import PlayerRegistration from "@/pages/player-registration";
+import PlayerLogin from "@/pages/player-login";
+import PublicSchedule from "@/pages/public-schedule";
 import NotFound from "@/pages/not-found";
 
 function AuthenticatedRoutes() {
@@ -86,8 +90,18 @@ function Router() {
     );
   }
 
+  // If not authenticated, show public routes including login
   if (!isAuthenticated) {
-    return <Login />;
+    return (
+      <div className="min-h-screen bg-background">
+        <Switch>
+          <Route path="/player-registration" component={PlayerRegistration} />
+          <Route path="/player-login" component={PlayerLogin} />
+          <Route path="/public-schedule" component={PublicSchedule} />
+          <Route component={Login} /> {/* Default to admin login */}
+        </Switch>
+      </div>
+    );
   }
 
   const style = {
@@ -130,8 +144,10 @@ function App() {
       <ThemeProvider defaultTheme="light" storageKey="court-booking-theme">
         <TooltipProvider>
           <AuthProvider>
-            <Toaster />
-            <Router />
+            <PlayerAuthProvider>
+              <Toaster />
+              <Router />
+            </PlayerAuthProvider>
           </AuthProvider>
         </TooltipProvider>
       </ThemeProvider>

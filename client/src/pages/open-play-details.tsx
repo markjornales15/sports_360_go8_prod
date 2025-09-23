@@ -2149,7 +2149,7 @@ function OpenPlayDetailsContent() {
                 onClick={() => contextMenu.player && updatePlayerSkill(contextMenu.player.id, level)}
                 data-testid={`context-skill-${level.toLowerCase()}`}
               >
-                {level} {contextMenu.player.level === level && "✓"}
+                {level} {contextMenu.player?.level === level && "✓"}
               </button>
             ))}
             
@@ -2166,7 +2166,7 @@ function OpenPlayDetailsContent() {
                 onClick={() => contextMenu.player && updatePlayerStatusFromMenu(contextMenu.player.id, status)}
                 data-testid={`context-status-${status.toLowerCase().replace('-', '')}`}
               >
-                {status} {contextMenu.player.status === status && "✓"}
+                {status} {contextMenu.player?.status === status && "✓"}
               </button>
             ))}
           </div>

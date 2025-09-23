@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type UpdateUser, type ResetPassword, type Booking, type InsertBooking, type OpenPlayPlayer, type InsertOpenPlayPlayer, users, bookings, openPlayPlayers } from "@shared/schema";
+import { type User, type InsertUser, type UpdateUser, type ResetPassword, type Booking, type InsertBooking, type OpenPlayPlayer, type InsertOpenPlayPlayer, type RegisteredPlayer, type InsertRegisteredPlayer, type UpdateRegisteredPlayer, type PlayerRegistration, type InsertPlayerRegistration, users, bookings, openPlayPlayers, registeredPlayers, playerRegistrations } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, max } from "drizzle-orm";
@@ -33,6 +33,24 @@ export interface IStorage {
   createOpenPlayPlayer(player: InsertOpenPlayPlayer): Promise<OpenPlayPlayer>;
   updateOpenPlayPlayer(id: string, player: Partial<InsertOpenPlayPlayer>): Promise<OpenPlayPlayer | undefined>;
   deleteOpenPlayPlayer(id: string): Promise<boolean>;
+  
+  // Registered Player methods
+  getRegisteredPlayers(): Promise<RegisteredPlayer[]>;
+  getRegisteredPlayer(id: string): Promise<RegisteredPlayer | undefined>;
+  getRegisteredPlayerByEmail(email: string): Promise<RegisteredPlayer | undefined>;
+  createRegisteredPlayer(player: InsertRegisteredPlayer): Promise<RegisteredPlayer>;
+  updateRegisteredPlayer(id: string, player: UpdateRegisteredPlayer): Promise<RegisteredPlayer | undefined>;
+  deleteRegisteredPlayer(id: string): Promise<boolean>;
+  
+  // Player Registration methods
+  getPlayerRegistrations(): Promise<PlayerRegistration[]>;
+  getPlayerRegistrationsByBooking(bookingId: string): Promise<PlayerRegistration[]>;
+  getPlayerRegistrationsByPlayer(playerId: string): Promise<PlayerRegistration[]>;
+  getPlayerRegistration(id: string): Promise<PlayerRegistration | undefined>;
+  createPlayerRegistration(registration: InsertPlayerRegistration): Promise<PlayerRegistration>;
+  updatePlayerRegistration(id: string, registration: Partial<InsertPlayerRegistration>): Promise<PlayerRegistration | undefined>;
+  deletePlayerRegistration(id: string): Promise<boolean>;
+  getRegistrationCountByBooking(bookingId: string): Promise<number>;
 }
 
 // MemStorage class removed - using DatabaseStorage with PostgreSQL
@@ -248,6 +266,94 @@ export class DatabaseStorage implements IStorage {
       .where(eq(openPlayPlayers.id, id))
       .returning();
     return result.length > 0;
+  }
+
+  // Registered Player methods
+  async getRegisteredPlayers(): Promise<RegisteredPlayer[]> {
+    return await db.select().from(registeredPlayers);
+  }
+
+  async getRegisteredPlayer(id: string): Promise<RegisteredPlayer | undefined> {
+    const [player] = await db.select().from(registeredPlayers).where(eq(registeredPlayers.id, id));
+    return player || undefined;
+  }
+
+  async getRegisteredPlayerByEmail(email: string): Promise<RegisteredPlayer | undefined> {
+    const [player] = await db.select().from(registeredPlayers).where(eq(registeredPlayers.email, email));
+    return player || undefined;
+  }
+
+  async createRegisteredPlayer(insertPlayer: InsertRegisteredPlayer): Promise<RegisteredPlayer> {
+    const [player] = await db
+      .insert(registeredPlayers)
+      .values(insertPlayer)
+      .returning();
+    return player;
+  }
+
+  async updateRegisteredPlayer(id: string, updateData: UpdateRegisteredPlayer): Promise<RegisteredPlayer | undefined> {
+    const [updatedPlayer] = await db
+      .update(registeredPlayers)
+      .set(updateData)
+      .where(eq(registeredPlayers.id, id))
+      .returning();
+    return updatedPlayer || undefined;
+  }
+
+  async deleteRegisteredPlayer(id: string): Promise<boolean> {
+    const result = await db
+      .delete(registeredPlayers)
+      .where(eq(registeredPlayers.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  // Player Registration methods
+  async getPlayerRegistrations(): Promise<PlayerRegistration[]> {
+    return await db.select().from(playerRegistrations);
+  }
+
+  async getPlayerRegistrationsByBooking(bookingId: string): Promise<PlayerRegistration[]> {
+    return await db.select().from(playerRegistrations).where(eq(playerRegistrations.bookingId, bookingId));
+  }
+
+  async getPlayerRegistrationsByPlayer(playerId: string): Promise<PlayerRegistration[]> {
+    return await db.select().from(playerRegistrations).where(eq(playerRegistrations.registeredPlayerId, playerId));
+  }
+
+  async getPlayerRegistration(id: string): Promise<PlayerRegistration | undefined> {
+    const [registration] = await db.select().from(playerRegistrations).where(eq(playerRegistrations.id, id));
+    return registration || undefined;
+  }
+
+  async createPlayerRegistration(insertRegistration: InsertPlayerRegistration): Promise<PlayerRegistration> {
+    const [registration] = await db
+      .insert(playerRegistrations)
+      .values(insertRegistration)
+      .returning();
+    return registration;
+  }
+
+  async updatePlayerRegistration(id: string, updateData: Partial<InsertPlayerRegistration>): Promise<PlayerRegistration | undefined> {
+    const [updatedRegistration] = await db
+      .update(playerRegistrations)
+      .set(updateData)
+      .where(eq(playerRegistrations.id, id))
+      .returning();
+    return updatedRegistration || undefined;
+  }
+
+  async deletePlayerRegistration(id: string): Promise<boolean> {
+    const result = await db
+      .delete(playerRegistrations)
+      .where(eq(playerRegistrations.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getRegistrationCountByBooking(bookingId: string): Promise<number> {
+    const registrations = await db.select().from(playerRegistrations).where(eq(playerRegistrations.bookingId, bookingId));
+    return registrations.length;
   }
 }
 
