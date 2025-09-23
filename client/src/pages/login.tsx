@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { LogIn } from "lucide-react";
+import { LogIn, Users } from "lucide-react";
 
 const loginSchema = z.object({
   username: z.string().min(1, "Username is required"),
@@ -127,6 +127,19 @@ export default function Login() {
             </Form>
           </CardContent>
         </Card>
+
+        {/* Player Registration/Login Button */}
+        <div className="text-center mt-6">
+          <Button
+            variant="outline"
+            onClick={() => window.open('/player-login', '_blank')}
+            className="w-full"
+            data-testid="button-player-login"
+          >
+            <Users className="mr-2 h-4 w-4" />
+            Player Login & Registration
+          </Button>
+        </div>
       </div>
     </div>
   );
