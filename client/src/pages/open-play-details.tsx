@@ -1323,9 +1323,11 @@ function OpenPlayDetailsContent() {
             const playersByStatus = {
               Ready: players.filter(p => p.status === "Ready")
                             .sort((a, b) => {
-                              // 🎯 NEW LOGIC: Maintain arrival order - new players go to end of queue
-                              // Sort by ID (insertion order) to maintain arrival sequence
-                              return parseInt(a.id) - parseInt(b.id);
+                              // 🎯 FIXED: Maintain arrival order - sort by creation timestamp
+                              // New players (with newer createdAt) appear at end of queue
+                              const timeA = new Date(a.createdAt || 0).getTime();
+                              const timeB = new Date(b.createdAt || 0).getTime();
+                              return timeA - timeB;
                             }),
               Resting: players.filter(p => p.status === "Resting"), 
               Waitlist: players.filter(p => p.status === "Waitlist"),
@@ -2777,7 +2779,14 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayer[] }) {
 
   // Group players by status
   const playersByStatus = {
-    Ready: players.filter(p => p.status === "Ready"),
+    Ready: players.filter(p => p.status === "Ready")
+                  .sort((a, b) => {
+                    // 🎯 CONSISTENT: Maintain arrival order - sort by creation timestamp
+                    // New players (with newer createdAt) appear at end of queue
+                    const timeA = new Date(a.createdAt || 0).getTime();
+                    const timeB = new Date(b.createdAt || 0).getTime();
+                    return timeA - timeB;
+                  }),
     Resting: players.filter(p => p.status === "Resting"),
     Waitlist: players.filter(p => p.status === "Waitlist"),
     "End-Game": players.filter(p => p.status === "End-Game")
