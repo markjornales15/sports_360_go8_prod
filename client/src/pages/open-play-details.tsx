@@ -3044,15 +3044,32 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayerWithProf
                         data-testid={`draggable-player-${player.id}`}
                       >
                         <div className="flex items-center space-x-2">
-                          <Avatar className="h-6 w-6">
-                            <AvatarImage 
-                              src={player.profilePictureUrl ? `${window.location.origin}${player.profilePictureUrl}` : ""} 
-                              alt={`${player.playerName} profile picture`}
-                            />
-                            <AvatarFallback className="bg-green-100 text-green-600 text-xs">
-                              {getInitials(player.playerName)}
-                            </AvatarFallback>
-                          </Avatar>
+                          {(() => {
+                            const imageUrl = player.profilePictureUrl;
+                            console.log(`🔍 DEBUG ${player.playerName}: profilePictureUrl = "${imageUrl}"`);
+                            
+                            if (imageUrl) {
+                              const finalUrl = `/objects/uploads/${imageUrl.split('/').pop()}`;
+                              console.log(`🔍 FINAL URL for ${player.playerName}: "${finalUrl}"`);
+                              
+                              return (
+                                <img
+                                  src={finalUrl}
+                                  alt={player.playerName}
+                                  className="h-6 w-6 rounded-full object-cover border"
+                                  onLoad={() => console.log(`✅ LOADED: ${player.playerName}`)}
+                                  onError={() => console.log(`❌ FAILED: ${player.playerName} - ${finalUrl}`)}
+                                />
+                              );
+                            } else {
+                              console.log(`🔍 NO URL for ${player.playerName}`);
+                              return (
+                                <div className="h-6 w-6 rounded-full bg-green-100 text-green-600 text-xs flex items-center justify-center border">
+                                  {getInitials(player.playerName)}
+                                </div>
+                              );
+                            }
+                          })()}
                           <div className="flex-1 min-w-0">
                             <p className="font-medium text-sm truncate">{player.playerName}</p>
                             <p className="text-xs text-muted-foreground">
