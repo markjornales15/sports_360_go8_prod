@@ -1323,10 +1323,10 @@ function OpenPlayDetailsContent() {
             const playersByStatus = {
               Ready: players.filter(p => p.status === "Ready")
                             .sort((a, b) => {
-                              // 🎯 FIXED: Maintain arrival order - sort by creation timestamp
-                              // New players (with newer createdAt) appear at end of queue
-                              const timeA = new Date(a.createdAt || 0).getTime();
-                              const timeB = new Date(b.createdAt || 0).getTime();
+                              // 🎯 QUEUE ORDER: Sort by queueDateTime to maintain proper queue rotation
+                              // New players go to end, players returning from games go to end
+                              const timeA = new Date(a.queueDateTime || a.createdAt || 0).getTime();
+                              const timeB = new Date(b.queueDateTime || b.createdAt || 0).getTime();
                               return timeA - timeB;
                             }),
               Resting: players.filter(p => p.status === "Resting"), 
@@ -1614,7 +1614,8 @@ function OpenPlayDetailsContent() {
                         gamesPlayed: (player.gamesPlayed || 0) + 1,
                         status: "Ready",
                         queuePosition: playerQueuePosition,
-                        courtAssignment: undefined // Clear court assignment (sets to null in DB)
+                        courtAssignment: undefined, // Clear court assignment (sets to null in DB)
+                        queueDateTime: new Date().toISOString() // 🎯 KEY FIX: Set current time to place at end of queue
                       };
 
                       // Track status change with NEW timestamp (so they go to end of queue)
@@ -2781,10 +2782,10 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayer[] }) {
   const playersByStatus = {
     Ready: players.filter(p => p.status === "Ready")
                   .sort((a, b) => {
-                    // 🎯 CONSISTENT: Maintain arrival order - sort by creation timestamp
-                    // New players (with newer createdAt) appear at end of queue
-                    const timeA = new Date(a.createdAt || 0).getTime();
-                    const timeB = new Date(b.createdAt || 0).getTime();
+                    // 🎯 QUEUE ORDER: Sort by queueDateTime to maintain proper queue rotation
+                    // New players go to end, players returning from games go to end
+                    const timeA = new Date(a.queueDateTime || a.createdAt || 0).getTime();
+                    const timeB = new Date(b.queueDateTime || b.createdAt || 0).getTime();
                     return timeA - timeB;
                   }),
     Resting: players.filter(p => p.status === "Resting"),
