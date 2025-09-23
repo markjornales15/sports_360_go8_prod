@@ -27,8 +27,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "Invalid username or password" });
       }
 
-      // Check password (plaintext comparison for now)
-      if (user.password !== password) {
+      // Check password using bcrypt
+      const isValidPassword = await bcrypt.compare(password, user.password);
+      if (!isValidPassword) {
         return res.status(401).json({ error: "Invalid username or password" });
       }
 
@@ -37,12 +38,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "Account is suspended" });
       }
 
-      // Store user in session
-      (req as any).session.user = sanitizeUser(user);
-      
-      res.json({ 
-        user: sanitizeUser(user), 
-        message: "Login successful" 
+      // Regenerate session for security (prevents session fixation)
+      (req as any).session.regenerate((err: any) => {
+        if (err) {
+          console.error("Session regeneration error:", err);
+          return res.status(500).json({ error: "Login failed" });
+        }
+        
+        // Store user in new session
+        (req as any).session.user = sanitizeUser(user);
+        
+        res.json({ 
+          user: sanitizeUser(user), 
+          message: "Login successful" 
+        });
       });
     } catch (error) {
       console.error("Login error:", error);
@@ -135,7 +144,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(409).json({ error: "Username already exists" });
       }
       
-      const user = await storage.createUser(validatedData);
+      // Hash password before storing
+      const hashedPassword = await bcrypt.hash(validatedData.password, 10);
+      
+      const user = await storage.createUser({
+        ...validatedData,
+        password: hashedPassword,
+      });
       res.status(201).json(sanitizeUser(user));
     } catch (error) {
       console.error("POST /api/users - error:", error);
@@ -175,7 +190,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const validatedData = resetPasswordSchema.parse(req.body);
       
-      const user = await storage.resetUserPassword(id, validatedData);
+      // Hash the new password before storing
+      const hashedPassword = await bcrypt.hash(validatedData.password, 10);
+      
+      const user = await storage.resetUserPassword(id, {
+        ...validatedData,
+        password: hashedPassword,
+      });
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
