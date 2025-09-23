@@ -677,7 +677,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      // Create the player registration record
       const registration = await storage.createPlayerRegistration(registrationData);
+      
+      // If registration is successful and not waitlisted, also create openPlayPlayer record
+      if (registration.status === "registered") {
+        // Get the player's information for the openPlayPlayer record
+        const player = await storage.getRegisteredPlayer(playerId);
+        if (!player) {
+          console.error("Player not found after registration creation:", playerId);
+          return res.status(500).json({ error: "Player information not found" });
+        }
+
+        // Create the openPlayPlayer record for the queue algorithm
+        const currentDate = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
+        const currentTimestamp = new Date().toISOString();
+        
+        const openPlayPlayerData = {
+          bookingId: bookingId,
+          registeredPlayerId: playerId,
+          playerName: player.playerName,
+          level: player.skillLevel as "Beginner" | "Intermediate" | "Advanced",
+          gamesPlayed: 0,
+          opFee: booking.isFree ? "0.00" : booking.sessionPrice || "0.00",
+          equipmentFee: "0.00",
+          regularPaddleFee: "0.00",
+          brandedPaddleFee: "0.00",
+          lockerFee: "0.00",
+          tshirtQty: 0,
+          tshirtAmount: "0.00",
+          ballQty: 0,
+          ballAmount: "0.00",
+          totalAmountPaid: booking.isFree ? "0.00" : booking.sessionPrice || "0.00",
+          paymentMethod: booking.isFree ? "free" : "pending",
+          datePaid: currentDate,
+          bookedIn: currentTimestamp,
+          status: "Ready" as const,
+        };
+
+        try {
+          await storage.createOpenPlayPlayer(openPlayPlayerData);
+          console.log("Successfully created openPlayPlayer record for:", player.playerName);
+        } catch (error) {
+          console.error("Failed to create openPlayPlayer record:", error);
+          // Note: We don't fail the entire registration if openPlayPlayer creation fails
+          // The registration record was already created successfully
+        }
+      }
+      
       res.status(201).json(registration);
     } catch (error) {
       console.error("Player registration error:", error);
