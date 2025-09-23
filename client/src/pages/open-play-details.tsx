@@ -69,7 +69,8 @@ import {
   PLAYER_STATUS_OPTIONS,
   PLAYER_LEVELS,
   PAYMENT_METHODS,
-  BOOKED_IN_OPTIONS
+  BOOKED_IN_OPTIONS,
+  COURT_ASSIGNMENTS
 } from "@shared/schema";
 import { format } from "date-fns";
 
@@ -1336,7 +1337,7 @@ function OpenPlayDetailsContent() {
             };
             
             // Court names array for the interface
-            const courts = ["Court 1", "Court 2", "Court 3", "Court 4", "Court 5", "Court 6"];
+            const courts = COURT_ASSIGNMENTS;
             
             // Drag and drop handlers
             const handleDragOver = (e: React.DragEvent, courtName: string) => {
@@ -2784,7 +2785,7 @@ function QueueManagementInterface({ players }: { players: OpenPlayPlayer[] }) {
     "End-Game": players.filter(p => p.status === "End-Game")
   };
 
-  const courts = ["Court 1", "Court 2", "Court 3", "Court 4", "Court 5", "Court 6"];
+  const courts = COURT_ASSIGNMENTS;
 
   return (
     <div className="space-y-6">

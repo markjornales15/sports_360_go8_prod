@@ -239,8 +239,8 @@ export const PLAYER_STATUS_OPTIONS = ["Ready", "Picked", "In-Game", "Resting", "
 // Player level options for skill balancing in Global Queue v2
 export const PLAYER_LEVELS = ["Beginner", "Intermediate", "Advanced"] as const;
 
-// Court assignment options for queue management
-export const COURT_ASSIGNMENTS = ["Court 1", "Court 2", "Court 3", "Court 4"] as const;
+// Court assignment options for queue management  
+export const COURT_ASSIGNMENTS = ["Court 1", "Court 2", "Court 3", "Court 4", "Court 5", "Court 6"] as const;
 
 // Time slots for "From Time" (7AM to 11PM)
 export const FROM_TIME_SLOTS = [
