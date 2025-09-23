@@ -1565,31 +1565,36 @@ function OpenPlayDetailsContent() {
                   return;
                 }
                 
+                // 🔄 FETCH FRESH DATA to calculate correct queue positions
+                const currentPlayers = await queryClient.fetchQuery({
+                  queryKey: ["/api/open-play-players/booking", bookingId],
+                  staleTime: 0
+                }) as OpenPlayPlayer[];
+                
+                let nextQueuePosition = currentPlayers.filter(p => p.status === 'Ready').length;
+                console.log(`📊 Starting queue position calculation: ${nextQueuePosition} current Ready players`);
+                
                 // Update in-game players back to "Ready" status, increment gamesPlayed, and clear court assignment
                 await Promise.all(
-                  inGamePlayersForCourt.map(async (player) => {
+                  inGamePlayersForCourt.map(async (player, index) => {
                     try {
                       console.log(`Ending game for player ${player.playerName} on ${courtName}: current games=${player.gamesPlayed}, incrementing to ${(player.gamesPlayed || 0) + 1}`);
                       
-                      // Update player: increment games, return to Ready, clear court assignment
-                      // Players who finish games should go to END of Ready queue (first-come-first-serve)
-                      const currentReadyPlayers = playersByStatus.Ready || [];
-                      
-                      // ALWAYS put finished players at the END of the queue
-                      // This ensures fair rotation - players who just played wait their turn
-                      const restoredQueuePosition = currentReadyPlayers.length;
+                      // Each player gets a unique position at the END of the queue
+                      const playerQueuePosition = nextQueuePosition + index;
+                      console.log(`🔄 Queue positioning: ${player.playerName} → position ${playerQueuePosition} (end of queue)`);
                       
                       const updateData = {
                         gamesPlayed: (player.gamesPlayed || 0) + 1,
                         status: "Ready",
-                        queuePosition: restoredQueuePosition,
+                        queuePosition: playerQueuePosition,
                         courtAssignment: undefined // Clear court assignment (sets to null in DB)
                       };
 
                       // Track status change with NEW timestamp (so they go to end of queue)
                       const now = new Date();
                       console.log(`Status change: ${player.playerName} ${player.status} → Ready with NEW timestamp ${now.toISOString()}`);
-                      console.log(`Queue position: ${player.playerName} placed at position ${restoredQueuePosition} (end of queue)`);
+                      console.log(`✅ Final position: ${player.playerName} placed at position ${playerQueuePosition} (end of queue)`);
                       
                       const response = await apiRequest("PUT", `/api/open-play-players/${player.id}`, updateData);
                       console.log(`End game response for ${player.playerName}:`, response);
