@@ -84,6 +84,25 @@ function OpenPlayDetailsContent() {
   const [isEditPlayerDialogOpen, setIsEditPlayerDialogOpen] = useState(false);
   const [selectedPlayer, setSelectedPlayer] = useState<OpenPlayPlayer | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [contextMenu, setContextMenu] = useState<{
+    visible: boolean;
+    x: number;
+    y: number;
+    player: OpenPlayPlayer | null;
+  }>({ visible: false, x: 0, y: 0, player: null });
+
+  // Close context menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = () => {
+      setContextMenu({ visible: false, x: 0, y: 0, player: null });
+    };
+    
+    if (contextMenu.visible) {
+      document.addEventListener('click', handleClickOutside);
+      return () => document.removeEventListener('click', handleClickOutside);
+    }
+  }, [contextMenu.visible]);
 
   // Fetch the specific booking
   const { data: booking, isLoading: isLoadingBooking } = useQuery<Booking>({
@@ -253,6 +272,68 @@ function OpenPlayDetailsContent() {
       });
     },
   });
+
+  // Handle right-click context menu
+  const handlePlayerRightClick = (e: React.MouseEvent, player: OpenPlayPlayer) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenu({
+      visible: true,
+      x: e.clientX,
+      y: e.clientY,
+      player
+    });
+  };
+
+  // Update player skill level
+  const updatePlayerSkill = async (playerId: string, newLevel: string) => {
+    try {
+      await apiRequest("PUT", `/api/open-play-players/${playerId}`, {
+        level: newLevel
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
+      toast({
+        title: "Success",
+        description: `Player skill updated to ${newLevel}.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update player skill level.",
+        variant: "destructive",
+      });
+    }
+    setContextMenu({ visible: false, x: 0, y: 0, player: null });
+  };
+
+  // Update player status via context menu
+  const updatePlayerStatusFromMenu = async (playerId: string, newStatus: string) => {
+    try {
+      await apiRequest("PUT", `/api/open-play-players/${playerId}`, {
+        status: newStatus
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/open-play-players/booking", bookingId] });
+      toast({
+        title: "Success",
+        description: `Player status updated to ${newStatus}.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update player status.",
+        variant: "destructive",
+      });
+    }
+    setContextMenu({ visible: false, x: 0, y: 0, player: null });
+  };
+
+  // Filter players by search term
+  const filterPlayersBySearch = (playerList: OpenPlayPlayer[]) => {
+    if (!searchTerm.trim()) return playerList;
+    return playerList.filter(player => 
+      player.playerName.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  };
 
   // Get status badge color
   const getStatusBadgeColor = (status: string) => {
@@ -1801,23 +1882,31 @@ function OpenPlayDetailsContent() {
             <div className="col-span-4 space-y-4">
               <h3 className="font-semibold text-lg mb-4">Queue Management</h3>
               
+              {/* Search Input */}
+              <div className="mb-4">
+                <Input
+                  placeholder="Search players by name..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full"
+                  data-testid="input-player-search"
+                />
+              </div>
+              
               {/* Player status tabs */}
               <Tabs defaultValue="Ready" className="w-full">
                 <TabsList className="grid w-full grid-cols-4">
-                  <TabsTrigger value="Ready">Ready</TabsTrigger>
-                  <TabsTrigger value="Resting">Resting</TabsTrigger>
-                  <TabsTrigger value="Waitlist">Waitlist</TabsTrigger>
-                  <TabsTrigger value="End-Game">End-Game</TabsTrigger>
+                  <TabsTrigger value="Ready">Ready ({playersByStatus.Ready?.length || 0})</TabsTrigger>
+                  <TabsTrigger value="Resting">Resting ({playersByStatus.Resting?.length || 0})</TabsTrigger>
+                  <TabsTrigger value="Waitlist">Waitlist ({playersByStatus.Waitlist?.length || 0})</TabsTrigger>
+                  <TabsTrigger value="End-Game">End-Game ({playersByStatus["End-Game"]?.length || 0})</TabsTrigger>
                 </TabsList>
                 
                 {["Ready", "Resting", "Waitlist", "End-Game"].map((status) => (
                   <TabsContent key={status} value={status} className="mt-4">
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-medium text-sm">{status} ({playersByStatus[status as keyof typeof playersByStatus]?.length || 0})</h4>
-                      </div>
                       <div className="space-y-2 max-h-80 overflow-y-auto">
-                        {(playersByStatus[status as keyof typeof playersByStatus] || []).map((player: OpenPlayPlayer) => (
+                        {filterPlayersBySearch(playersByStatus[status as keyof typeof playersByStatus] || []).map((player: OpenPlayPlayer) => (
                           <Card 
                             key={player.id} 
                             className="p-3 hover-elevate cursor-grab border-l-4 border-l-green-500"
@@ -1831,6 +1920,7 @@ function OpenPlayDetailsContent() {
                               }));
                             }}
                             data-testid={`draggable-player-${player.id}`}
+                            onContextMenu={(e) => handlePlayerRightClick(e, player)}
                           >
                             <div className="flex items-center space-x-2">
                               <div className="w-6 h-6 bg-green-100 rounded-full flex items-center justify-center">
@@ -1845,7 +1935,7 @@ function OpenPlayDetailsContent() {
                             </div>
                           </Card>
                         ))}
-                        {(playersByStatus[status as keyof typeof playersByStatus] || []).length === 0 && (
+                        {filterPlayersBySearch(playersByStatus[status as keyof typeof playersByStatus] || []).length === 0 && (
                           <div className="text-center py-6 text-muted-foreground text-sm">
                             No players in {status}
                           </div>
@@ -2005,6 +2095,53 @@ function OpenPlayDetailsContent() {
           })()} 
         </TabsContent>
       </Tabs>
+
+      {/* Context Menu */}
+      {contextMenu.visible && contextMenu.player && (
+        <div
+          className="fixed bg-background border border-border rounded-md shadow-lg z-50 min-w-48"
+          style={{
+            left: contextMenu.x,
+            top: contextMenu.y,
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="p-2">
+            <div className="text-sm font-medium text-foreground mb-2 px-2 py-1">
+              {contextMenu.player.playerName}
+            </div>
+            <div className="border-t border-border mb-2"></div>
+            
+            {/* Skill Level Options */}
+            <div className="text-xs text-muted-foreground px-2 py-1 mb-1">Update Skill Level</div>
+            {["Beginner", "Intermediate", "Advanced"].map((level) => (
+              <button
+                key={level}
+                className="w-full text-left px-2 py-1 text-sm hover-elevate rounded-sm"
+                onClick={() => updatePlayerSkill(contextMenu.player!.id, level)}
+                data-testid={`context-skill-${level.toLowerCase()}`}
+              >
+                {level} {contextMenu.player.level === level && "✓"}
+              </button>
+            ))}
+            
+            <div className="border-t border-border my-2"></div>
+            
+            {/* Status Options */}
+            <div className="text-xs text-muted-foreground px-2 py-1 mb-1">Update Status</div>
+            {["Ready", "Resting", "End-Game"].map((status) => (
+              <button
+                key={status}
+                className="w-full text-left px-2 py-1 text-sm hover-elevate rounded-sm"
+                onClick={() => updatePlayerStatusFromMenu(contextMenu.player!.id, status)}
+                data-testid={`context-status-${status.toLowerCase().replace('-', '')}`}
+              >
+                {status} {contextMenu.player.status === status && "✓"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
