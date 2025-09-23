@@ -1323,10 +1323,24 @@ function OpenPlayDetailsContent() {
             const playersByStatus = {
               Ready: players.filter(p => p.status === "Ready")
                             .sort((a, b) => {
-                              // Fair rotation: Sort by games played (ascending), then by name for consistency
-                              const gamesA = a.gamesPlayed || 0;
-                              const gamesB = b.gamesPlayed || 0;
-                              if (gamesA !== gamesB) return gamesA - gamesB;
+                              // Queue position-based sorting: Sort by queue_position (ascending), then by name for consistency
+                              const posA = a.queuePosition;
+                              const posB = b.queuePosition;
+                              
+                              // Both have positions
+                              if (posA !== null && posA !== undefined && posB !== null && posB !== undefined) {
+                                if (posA !== posB) return posA - posB;
+                                // Tie-breaker: use player name for stable sorting
+                                return a.playerName.localeCompare(b.playerName);
+                              }
+                              
+                              // Only A has position (A comes first)
+                              if (posA !== null && posA !== undefined) return -1;
+                              
+                              // Only B has position (B comes first)
+                              if (posB !== null && posB !== undefined) return 1;
+                              
+                              // Neither has position - sort by name for stability
                               return a.playerName.localeCompare(b.playerName);
                             }),
               Resting: players.filter(p => p.status === "Resting"), 
@@ -1597,8 +1611,11 @@ function OpenPlayDetailsContent() {
                   staleTime: 0
                 }) as OpenPlayPlayer[];
                 
-                let nextQueuePosition = currentPlayers.filter(p => p.status === 'Ready').length;
-                console.log(`📊 Starting queue position calculation: ${nextQueuePosition} current Ready players`);
+                // Find the maximum queue_position across ALL players for this booking
+                const positions = currentPlayers.map(p => p.queuePosition).filter((n): n is number => n != null);
+                const maxQueuePosition = positions.length ? Math.max(...positions) : 0;
+                let nextQueuePosition = maxQueuePosition + 1;
+                console.log(`📊 Starting queue position calculation: max position ${maxQueuePosition}, next position ${nextQueuePosition}`);
                 
                 // Update in-game players back to "Ready" status, increment gamesPlayed, and clear court assignment
                 await Promise.all(

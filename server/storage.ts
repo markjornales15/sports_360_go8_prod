@@ -1,7 +1,7 @@
 import { type User, type InsertUser, type UpdateUser, type ResetPassword, type Booking, type InsertBooking, type OpenPlayPlayer, type InsertOpenPlayPlayer, users, bookings, openPlayPlayers } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, max } from "drizzle-orm";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -214,9 +214,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createOpenPlayPlayer(insertPlayer: InsertOpenPlayPlayer): Promise<OpenPlayPlayer> {
+    // Get the maximum queue_position for this booking
+    const [maxResult] = await db
+      .select({ maxPosition: max(openPlayPlayers.queuePosition) })
+      .from(openPlayPlayers)
+      .where(eq(openPlayPlayers.bookingId, insertPlayer.bookingId));
+
+    // Set queue_position to max + 1, or 1 if no players exist yet
+    const nextQueuePosition = (maxResult?.maxPosition || 0) + 1;
+
     const [player] = await db
       .insert(openPlayPlayers)
-      .values(insertPlayer)
+      .values({
+        ...insertPlayer,
+        queuePosition: nextQueuePosition
+      })
       .returning();
     return player;
   }
