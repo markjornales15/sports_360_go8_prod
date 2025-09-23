@@ -2176,11 +2176,16 @@ class GlobalQueueV2 {
   ): PlayerForMatching[] | null {
     const playersNeeded = 4 - existingPlayers.length;
     
-    console.log(`Auto Match: ${readyQueue.length} players available, need ${playersNeeded} for court`);
+    console.log(`🔧 GlobalQueueV2.autoMatch(): ${readyQueue.length} players available, need ${playersNeeded} for court`);
+    console.log(`🔧 Ready queue player names:`, readyQueue.map(p => p.name));
     
-    if (playersNeeded <= 0) return [];
+    if (playersNeeded <= 0) {
+      console.log(`🔧 Returning empty array - no players needed (${playersNeeded} <= 0)`);
+      return [];
+    }
+    
     if (readyQueue.length < playersNeeded) {
-      console.log(`Not enough players: ${readyQueue.length} available, need ${playersNeeded}`);
+      console.error(`🔧 INSUFFICIENT PLAYERS: ${readyQueue.length} available, need ${playersNeeded}`);
       return null;
     }
     
@@ -2221,6 +2226,13 @@ class GlobalQueueV2 {
         }
       }
       
+      // 🚨 FALLBACK: If no match found, use simple first-N-players approach
+      if (!bestMatch && peekWindow.length >= 4) {
+        console.warn(`🚨 FALLBACK: No balanced match found, using simple first-4-players approach`);
+        console.warn(`🚨 Available players:`, peekWindow.map(p => p.name));
+        return peekWindow.slice(0, 4);
+      }
+
       return bestMatch ? [...bestMatch.teamA, ...bestMatch.teamB] : null;
       
     } else {
@@ -2260,6 +2272,13 @@ class GlobalQueueV2 {
         }
       }
       
+      // 🚨 FALLBACK: If no addition found for partial court, use simple first-N approach
+      if (!bestAddition && peekWindow.length >= playersNeeded) {
+        console.warn(`🚨 PARTIAL FALLBACK: No balanced addition found, using first-${playersNeeded}-players approach`);
+        console.warn(`🚨 Available players:`, peekWindow.map(p => p.name));
+        return peekWindow.slice(0, playersNeeded);
+      }
+
       return bestAddition;
     }
   }
@@ -2386,13 +2405,26 @@ function CourtAssignmentInterface({
       const existingPlayersOnCourt = (courtAssignments[courtName] || [])
         .map(p => convertToMatchingFormat(p));
 
+      // 🔍 DEBUG: Log algorithm inputs before calling autoMatch
+      console.log(`🎲 AUTO MATCH ALGORITHM INPUTS for ${courtName}:`);
+      console.log(`  - Ready players for matching:`, matchingReadyPlayers.length);
+      console.log(`  - Existing players on court:`, existingPlayersOnCourt.length);
+      console.log(`  - Ready player details:`, matchingReadyPlayers.map(p => ({ name: p.name, level: p.level, gamesPlayed: p.gamesPlayed })));
+
       // Use Global Queue v2 to find best match
       const selectedPlayers = queueEngine.autoMatch(matchingReadyPlayers, existingPlayersOnCourt);
+      
+      console.log(`🎯 AUTO MATCH RESULT for ${courtName}:`, selectedPlayers ? `SUCCESS - ${selectedPlayers.length} players selected` : "FAILED - null returned");
 
       if (!selectedPlayers || selectedPlayers.length === 0) {
+        console.error(`❌ AUTO MATCH FAILED for ${courtName}:`);
+        console.error(`  - Input: ${matchingReadyPlayers.length} ready players available`);
+        console.error(`  - Algorithm returned:`, selectedPlayers);
+        console.error(`  - This should not happen with ${matchingReadyPlayers.length} ready players!`);
+        
         toast({
           title: "Auto Match Failed",
-          description: "Not enough suitable players available for matching.",
+          description: `Algorithm failed despite ${matchingReadyPlayers.length} ready players. Check console for details.`,
           variant: "destructive",
         });
         return;
