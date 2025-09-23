@@ -140,17 +140,6 @@ function OpenPlayDetailsContent() {
   // Debug: Log player data when it changes
   useEffect(() => {
     if (players.length > 0) {
-      console.log("🖼️ Frontend received player data:");
-      players.forEach(player => {
-        console.log(`  - ${player.playerName}: ${player.profilePictureUrl || 'NO URL'}`);
-      });
-      
-      // Specific debugging for Queue Management Ready players
-      const readyPlayers = players.filter(p => p.status === "Ready");
-      console.log("📋 Queue Management Ready players:");
-      readyPlayers.forEach(player => {
-        console.log(`  - Ready ${player.playerName}: profilePictureUrl = "${player.profilePictureUrl || 'UNDEFINED/NULL'}"`);
-      });
     }
   }, [players]);
 
