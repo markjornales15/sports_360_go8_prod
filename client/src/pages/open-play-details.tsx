@@ -2423,14 +2423,22 @@ function CourtAssignmentInterface({
       // Convert ready players to matching format
       const matchingReadyPlayers = currentReadyPlayers.map(convertToMatchingFormat);
 
-      // Get existing players on this court
-      const existingPlayersOnCourt = (courtAssignments[courtName] || [])
+      // ✅ FIX: Get existing players on this court from FRESH DATABASE DATA
+      // Count only active players (Picked/In-Game) assigned to this court
+      const existingActivePlayersOnCourt = currentPlayers.filter(p => 
+        (p.status === 'Picked' || p.status === 'In-Game') && 
+        p.courtAssignment === courtName
+      );
+      
+      const existingPlayersOnCourt = existingActivePlayersOnCourt
         .map(p => convertToMatchingFormat(p));
 
       // 🔍 DEBUG: Log algorithm inputs before calling autoMatch
       console.log(`🎲 AUTO MATCH ALGORITHM INPUTS for ${courtName}:`);
       console.log(`  - Ready players for matching:`, matchingReadyPlayers.length);
-      console.log(`  - Existing players on court:`, existingPlayersOnCourt.length);
+      console.log(`  - Existing ACTIVE players on court:`, existingPlayersOnCourt.length);
+      console.log(`  - Players needed to fill court:`, 4 - existingPlayersOnCourt.length);
+      console.log(`  - Existing player names:`, existingActivePlayersOnCourt.map(p => p.playerName));
       console.log(`  - Ready player details:`, matchingReadyPlayers.map(p => ({ name: p.name, level: p.level, gamesPlayed: p.gamesPlayed })));
 
       // Use Global Queue v2 to find best match
