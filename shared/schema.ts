@@ -54,6 +54,7 @@ export const openPlayPlayers = pgTable("open_play_players", {
   gamesPlayed: integer("games_played").notNull().default(0), // Track games played in this session
   courtAssignment: text("court_assignment"), // Track which court player is assigned to (Court 1, Court 2, etc.)
   queuePosition: integer("queue_position"), // Track original position in queue for restoration
+  queueDateTime: timestamp("queue_date_time").defaultNow(), // Queue ordering - updates when returning to Ready after game
   opFee: decimal("op_fee", { precision: 10, scale: 2 }).notNull(),
   equipmentFee: decimal("equipment_fee", { precision: 10, scale: 2 }).notNull().default("0"), // Legacy field
   regularPaddleFee: decimal("regular_paddle_fee", { precision: 10, scale: 2 }).notNull().default("0"),
@@ -157,6 +158,7 @@ const baseInsertOpenPlayPlayerSchema = createInsertSchema(openPlayPlayers).omit(
   createdBy: true,
   lastUpdatedBy: true,
   updatedDate: true,
+  queueDateTime: true, // Handled automatically by system
 }).extend({
   bookingId: z.string().min(1, "Booking ID is required"),
   playerName: z.string().min(1, "Player name is required"),
