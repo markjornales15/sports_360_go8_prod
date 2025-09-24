@@ -401,6 +401,36 @@ export class DatabaseStorage implements IStorage {
     const registrations = await db.select().from(playerRegistrations).where(eq(playerRegistrations.bookingId, bookingId));
     return registrations.length;
   }
+
+  // Get total player count including both registered players and admin-added players
+  async getTotalPlayerCountByBooking(bookingId: string): Promise<number> {
+    const registeredCount = await this.getRegistrationCountByBooking(bookingId);
+    const adminAddedPlayers = await db.select().from(openPlayPlayers).where(eq(openPlayPlayers.bookingId, bookingId));
+    return registeredCount + adminAddedPlayers.length;
+  }
+
+  // Check if a player is already registered for a booking (either through registration or admin-added)
+  async isPlayerRegisteredForBooking(playerId: string, bookingId: string): Promise<boolean> {
+    // Check if player has a registration record
+    const registrations = await db
+      .select()
+      .from(playerRegistrations)
+      .where(eq(playerRegistrations.bookingId, bookingId))
+      .where(eq(playerRegistrations.registeredPlayerId, playerId));
+    
+    if (registrations.length > 0) {
+      return true;
+    }
+
+    // Check if player was added by admin in openPlayPlayers
+    const adminAddedPlayers = await db
+      .select()
+      .from(openPlayPlayers)
+      .where(eq(openPlayPlayers.bookingId, bookingId))
+      .where(eq(openPlayPlayers.registeredPlayerId, playerId));
+    
+    return adminAddedPlayers.length > 0;
+  }
 }
 
 export const storage = new DatabaseStorage();
