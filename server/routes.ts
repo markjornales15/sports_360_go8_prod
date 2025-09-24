@@ -645,6 +645,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get public schedule (all active Open Play bookings)
   app.get("/api/public/schedule", async (req, res) => {
     try {
+      // Get player ID from session for registration status checking
+      const playerId = (req as any).session?.playerId;
+      
       const bookings = await storage.getBookings();
       // Filter to only Open Play sessions that are active and in the future
       const today = new Date().toISOString().split('T')[0];
@@ -654,15 +657,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         b.date >= today
       );
       
-      // Add registration counts to each booking
+      // Add registration counts and player registration status to each booking
       const bookingsWithCounts = await Promise.all(
         openPlayBookings.map(async (booking) => {
-          const registrationCount = await storage.getRegistrationCountByBooking(booking.id);
+          // Use new comprehensive count that includes admin-added players
+          const totalPlayerCount = await storage.getTotalPlayerCountByBooking(booking.id);
+          const isPlayerRegistered = playerId ? await storage.isPlayerRegisteredForBooking(playerId, booking.id) : false;
+          
           return {
             ...booking,
-            registrationCount,
-            spotsAvailable: booking.maxPlayers ? booking.maxPlayers - registrationCount : null,
-            isFull: booking.maxPlayers ? registrationCount >= booking.maxPlayers : false
+            registrationCount: totalPlayerCount, // Now includes both registered and admin-added players
+            spotsAvailable: booking.maxPlayers ? booking.maxPlayers - totalPlayerCount : null,
+            isFull: booking.maxPlayers ? totalPlayerCount >= booking.maxPlayers : false,
+            isPlayerRegistered // Add registration status for current player
           };
         })
       );
@@ -694,9 +701,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid session" });
       }
 
-      // Check if player already registered for this session
-      const existingRegistration = await storage.getPlayerRegistrationsByBooking(bookingId);
-      const alreadyRegistered = existingRegistration.some(r => r.registeredPlayerId === playerId);
+      // Check if player already registered for this session (includes both registration table and admin-added)
+      const alreadyRegistered = await storage.isPlayerRegisteredForBooking(playerId, bookingId);
       if (alreadyRegistered) {
         return res.status(400).json({ error: "Already registered for this session" });
       }

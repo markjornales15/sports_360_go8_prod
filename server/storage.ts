@@ -1,7 +1,7 @@
 import { type User, type InsertUser, type UpdateUser, type ResetPassword, type Booking, type InsertBooking, type OpenPlayPlayer, type InsertOpenPlayPlayer, type RegisteredPlayer, type InsertRegisteredPlayer, type UpdateRegisteredPlayer, type PlayerRegistration, type InsertPlayerRegistration, users, bookings, openPlayPlayers, registeredPlayers, playerRegistrations } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq, max, sql } from "drizzle-orm";
+import { eq, max, sql, and } from "drizzle-orm";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -415,8 +415,10 @@ export class DatabaseStorage implements IStorage {
     const registrations = await db
       .select()
       .from(playerRegistrations)
-      .where(eq(playerRegistrations.bookingId, bookingId))
-      .where(eq(playerRegistrations.registeredPlayerId, playerId));
+      .where(and(
+        eq(playerRegistrations.bookingId, bookingId),
+        eq(playerRegistrations.registeredPlayerId, playerId)
+      ));
     
     if (registrations.length > 0) {
       return true;
@@ -426,8 +428,10 @@ export class DatabaseStorage implements IStorage {
     const adminAddedPlayers = await db
       .select()
       .from(openPlayPlayers)
-      .where(eq(openPlayPlayers.bookingId, bookingId))
-      .where(eq(openPlayPlayers.registeredPlayerId, playerId));
+      .where(and(
+        eq(openPlayPlayers.bookingId, bookingId),
+        eq(openPlayPlayers.registeredPlayerId, playerId)
+      ));
     
     return adminAddedPlayers.length > 0;
   }
