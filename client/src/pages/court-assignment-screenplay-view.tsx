@@ -28,6 +28,11 @@ export default function CourtAssignmentScreenplayView() {
     window.print();
   };
 
+  const handleOpenQueueManagement = (courtId: string) => {
+    const url = `/queue-management/${courtId}`;
+    window.open(url, `queue-management-${courtId}`, 'width=1200,height=800,scrollbars=yes,resizable=yes');
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -89,6 +94,55 @@ export default function CourtAssignmentScreenplayView() {
           <Printer className="h-4 w-4" />
           Print Screenplay
         </Button>
+      </div>
+
+      {/* Current Court Assignments */}
+      <div className="mb-8">
+        <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+          <Clock className="h-5 w-5" />
+          Current Court Assignments
+        </h2>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+          {/* Generate court cards based on active bookings */}
+          {activeBookings.flatMap(booking => 
+            booking.courtNumbers?.map(courtNum => {
+              const courtName = `Court ${courtNum}`;
+              return (
+                <Card 
+                  key={`${booking.id}-${courtNum}`}
+                  className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:border-orange-500"
+                  onClick={() => handleOpenQueueManagement(courtName)}
+                  data-testid={`court-card-${courtNum}`}
+                >
+                  <CardContent className="p-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className="font-semibold text-lg">{courtName}</h3>
+                      <Badge variant="default" className="bg-green-500 hover:bg-green-600">
+                        Active
+                      </Badge>
+                    </div>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Clock className="h-4 w-4" />
+                        {booking.fromTime} - {booking.endTime}
+                      </div>
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Users className="h-4 w-4" />
+                        Click to view current players
+                      </div>
+                    </div>
+                    <div className="mt-3 pt-3 border-t">
+                      <p className="text-xs text-orange-600 font-medium">
+                        🎾 Queue Management Available
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            }) || []
+          )}
+        </div>
       </div>
 
       {/* Sessions Overview */}
