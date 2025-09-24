@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Calendar, Users, Clock, Printer } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Calendar, Users, Clock, Printer, X } from "lucide-react";
 import type { Booking } from "@shared/schema";
 
 interface BookingWithPlayers extends Booking {
@@ -18,19 +20,37 @@ interface BookingWithPlayers extends Booking {
   }>;
 }
 
+interface CourtPlayer {
+  id: string;
+  playerName: string;
+  profilePicture?: string;
+  team: 1 | 2;
+}
+
 export default function CourtAssignmentScreenplayView() {
+  const [selectedCourt, setSelectedCourt] = useState<string | null>(null);
+  
   // Fetch active Open Play sessions and their players
   const { data: bookings, isLoading, isError, error } = useQuery<BookingWithPlayers[]>({
     queryKey: ["/api/bookings/open-play-with-players"],
+  });
+  
+  // Fetch players for selected court
+  const { data: courtPlayers, isLoading: isLoadingPlayers } = useQuery<CourtPlayer[]>({
+    queryKey: ["/api/courts", selectedCourt, "queue"],
+    enabled: !!selectedCourt,
   });
 
   const handlePrint = () => {
     window.print();
   };
 
-  const handleOpenQueueManagement = (courtId: string) => {
-    const url = `/queue-management/${courtId}`;
-    window.open(url, `queue-management-${courtId}`, 'width=1200,height=800,scrollbars=yes,resizable=yes');
+  const handleCourtClick = (courtId: string) => {
+    setSelectedCourt(courtId === selectedCourt ? null : courtId);
+  };
+  
+  const getPlayerInitials = (name: string) => {
+    return name.split(' ').map(n => n[0]).join('').toUpperCase();
   };
 
   if (isLoading) {
@@ -111,8 +131,12 @@ export default function CourtAssignmentScreenplayView() {
               return (
                 <Card 
                   key={`${booking.id}-${courtNum}`}
-                  className="cursor-pointer hover:shadow-lg transition-all duration-200 hover:border-orange-500"
-                  onClick={() => handleOpenQueueManagement(courtName)}
+                  className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
+                    selectedCourt === courtName 
+                      ? 'border-orange-500 bg-orange-50 dark:bg-orange-950/20' 
+                      : 'hover:border-orange-500'
+                  }`}
+                  onClick={() => handleCourtClick(courtName)}
                   data-testid={`court-card-${courtNum}`}
                 >
                   <CardContent className="p-4">
@@ -129,7 +153,7 @@ export default function CourtAssignmentScreenplayView() {
                       </div>
                       <div className="flex items-center gap-2 text-muted-foreground">
                         <Users className="h-4 w-4" />
-                        Click to view current players
+                        {selectedCourt === courtName ? 'Showing current players' : 'Click to view current players'}
                       </div>
                     </div>
                     <div className="mt-3 pt-3 border-t">
@@ -144,6 +168,129 @@ export default function CourtAssignmentScreenplayView() {
           )}
         </div>
       </div>
+
+      {/* Selected Court Players */}
+      {selectedCourt && (
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-semibold flex items-center gap-2">
+              <Users className="h-5 w-5 text-orange-500" />
+              Current Players - {selectedCourt}
+            </h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSelectedCourt(null)}
+              className="text-muted-foreground hover:text-foreground"
+              data-testid="button-close-court-players"
+            >
+              <X className="h-4 w-4" />
+              Close
+            </Button>
+          </div>
+          
+          {isLoadingPlayers ? (
+            <Card>
+              <CardContent className="p-8 text-center">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500 mx-auto mb-4"></div>
+                <p className="text-muted-foreground">Loading players...</p>
+              </CardContent>
+            </Card>
+          ) : courtPlayers && courtPlayers.length > 0 ? (
+            <div className="grid md:grid-cols-2 gap-6">
+              {/* Team 1 */}
+              <Card className="border-orange-200 dark:border-orange-800">
+                <CardHeader className="bg-gradient-to-r from-orange-500 to-orange-600 text-white">
+                  <CardTitle className="text-center text-lg font-bold">TEAM 1</CardTitle>
+                </CardHeader>
+                <CardContent className="p-6">
+                  <div className="space-y-4">
+                    {courtPlayers
+                      .filter(player => player.team === 1)
+                      .slice(0, 2)
+                      .map((player) => (
+                      <div 
+                        key={player.id}
+                        className="flex items-center gap-4 p-3 rounded-lg bg-muted/50"
+                        data-testid={`player-team1-${player.id}`}
+                      >
+                        <Avatar className="h-12 w-12 border-2 border-orange-200">
+                          <AvatarImage src={player.profilePicture} alt={player.playerName} />
+                          <AvatarFallback className="bg-orange-100 text-orange-700 font-semibold">
+                            {getPlayerInitials(player.playerName)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <h4 className="font-semibold text-foreground" data-testid={`name-${player.id}`}>
+                            {player.playerName}
+                          </h4>
+                          <p className="text-sm text-muted-foreground">Player</p>
+                        </div>
+                      </div>
+                    ))}
+                    {courtPlayers.filter(player => player.team === 1).length === 0 && (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                        <p>No players assigned to Team 1</p>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+              
+              {/* Team 2 */}
+              <Card className="border-orange-200 dark:border-orange-800">
+                <CardHeader className="bg-gradient-to-r from-orange-500 to-orange-600 text-white">
+                  <CardTitle className="text-center text-lg font-bold">TEAM 2</CardTitle>
+                </CardHeader>
+                <CardContent className="p-6">
+                  <div className="space-y-4">
+                    {courtPlayers
+                      .filter(player => player.team === 2)
+                      .slice(0, 2)
+                      .map((player) => (
+                      <div 
+                        key={player.id}
+                        className="flex items-center gap-4 p-3 rounded-lg bg-muted/50"
+                        data-testid={`player-team2-${player.id}`}
+                      >
+                        <Avatar className="h-12 w-12 border-2 border-orange-200">
+                          <AvatarImage src={player.profilePicture} alt={player.playerName} />
+                          <AvatarFallback className="bg-orange-100 text-orange-700 font-semibold">
+                            {getPlayerInitials(player.playerName)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <h4 className="font-semibold text-foreground" data-testid={`name-${player.id}`}>
+                            {player.playerName}
+                          </h4>
+                          <p className="text-sm text-muted-foreground">Player</p>
+                        </div>
+                      </div>
+                    ))}
+                    {courtPlayers.filter(player => player.team === 2).length === 0 && (
+                      <div className="text-center py-8 text-muted-foreground">
+                        <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                        <p>No players assigned to Team 2</p>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          ) : (
+            <Card>
+              <CardContent className="p-8 text-center">
+                <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                <h3 className="text-lg font-medium mb-2">No Players Currently Playing</h3>
+                <p className="text-muted-foreground">
+                  There are no players currently assigned to {selectedCourt}.
+                </p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
 
       {/* Sessions Overview */}
       <div className="mb-8">
