@@ -5,8 +5,13 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 interface CourtPlayer {
   id: string;
   playerName: string;
-  profilePicture?: string;
-  team: 1 | 2;
+  email: string;
+}
+
+interface CourtQueueData {
+  courtName: string;
+  team1: CourtPlayer[];
+  team2: CourtPlayer[];
 }
 
 export default function CourtArena() {
@@ -14,7 +19,7 @@ export default function CourtArena() {
   const courtName = decodeURIComponent(params.courtName || "");
   
   // Fetch players for the court
-  const { data: courtPlayers, isLoading, isError } = useQuery<CourtPlayer[]>({
+  const { data: courtData, isLoading, isError } = useQuery<CourtQueueData>({
     queryKey: ["/api/courts", courtName, "queue"],
   });
 
@@ -30,7 +35,7 @@ export default function CourtArena() {
     );
   }
 
-  if (isError || !courtPlayers) {
+  if (isError || !courtData) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-orange-900 via-orange-800 to-orange-900 flex items-center justify-center">
         <div className="text-white text-xl">Failed to load court data</div>
@@ -38,8 +43,8 @@ export default function CourtArena() {
     );
   }
 
-  const team1Players = courtPlayers.filter(player => player.team === 1).slice(0, 2);
-  const team2Players = courtPlayers.filter(player => player.team === 2).slice(0, 2);
+  const team1Players = courtData.team1 || [];
+  const team2Players = courtData.team2 || [];
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-900 via-orange-800 to-orange-900 overflow-hidden relative">
@@ -75,11 +80,6 @@ export default function CourtArena() {
                 <div className="relative">
                   <div className="w-32 h-32 rounded-full bg-gradient-to-br from-orange-400 to-orange-600 p-1 shadow-2xl">
                     <Avatar className="w-full h-full border-4 border-white shadow-xl">
-                      <AvatarImage 
-                        src={player.profilePicture} 
-                        alt={player.playerName}
-                        className="object-cover"
-                      />
                       <AvatarFallback className="bg-gradient-to-br from-orange-200 to-orange-300 text-orange-800 font-bold text-2xl">
                         {getPlayerInitials(player.playerName)}
                       </AvatarFallback>
@@ -117,11 +117,6 @@ export default function CourtArena() {
                 <div className="relative">
                   <div className="w-32 h-32 rounded-full bg-gradient-to-br from-orange-400 to-orange-600 p-1 shadow-2xl">
                     <Avatar className="w-full h-full border-4 border-white shadow-xl">
-                      <AvatarImage 
-                        src={player.profilePicture} 
-                        alt={player.playerName}
-                        className="object-cover"
-                      />
                       <AvatarFallback className="bg-gradient-to-br from-orange-200 to-orange-300 text-orange-800 font-bold text-2xl">
                         {getPlayerInitials(player.playerName)}
                       </AvatarFallback>
