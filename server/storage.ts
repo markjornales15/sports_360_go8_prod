@@ -52,6 +52,10 @@ export interface IStorage {
   updatePlayerRegistration(id: string, registration: Partial<InsertPlayerRegistration>): Promise<PlayerRegistration | undefined>;
   deletePlayerRegistration(id: string): Promise<boolean>;
   getRegistrationCountByBooking(bookingId: string): Promise<number>;
+  
+  // Enhanced registration methods
+  getTotalPlayerCountByBooking(bookingId: string): Promise<number>;
+  isPlayerRegisteredForBooking(playerId: string, bookingId: string): Promise<boolean>;
 }
 
 // MemStorage class removed - using DatabaseStorage with PostgreSQL

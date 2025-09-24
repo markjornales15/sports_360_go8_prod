@@ -25,6 +25,7 @@ interface BookingWithCounts {
   registrationCount: number;
   spotsAvailable: number | null;
   isFull: boolean;
+  isPlayerRegistered?: boolean; // New field for registration status
 }
 
 export default function PublicSchedule() {
@@ -229,14 +230,23 @@ export default function PublicSchedule() {
                             <Button
                               onClick={() => handleRegister(booking.id)}
                               disabled={
+                                booking.isPlayerRegistered ||
                                 registering === booking.id ||
                                 (booking.isFull && !booking.allowWaitlist)
                               }
                               className="w-full h-11 text-sm font-medium"
-                              variant={booking.isFull && booking.allowWaitlist ? "outline" : "default"}
+                              variant={
+                                booking.isPlayerRegistered 
+                                  ? "secondary" 
+                                  : booking.isFull && booking.allowWaitlist 
+                                  ? "outline" 
+                                  : "default"
+                              }
                               data-testid={`button-register-${booking.id}`}
                             >
-                              {registering === booking.id
+                              {booking.isPlayerRegistered
+                                ? "Registered"
+                                : registering === booking.id
                                 ? "Registering..."
                                 : booking.isFull && booking.allowWaitlist
                                 ? "Join Waitlist"
