@@ -1,12 +1,13 @@
 import { useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 
 interface CourtPlayer {
   id: string;
   playerName: string;
   email: string;
+  profilePictureUrl?: string | null;
 }
 
 interface CourtQueueData {
@@ -93,6 +94,13 @@ export default function CourtArena() {
                 <div className="relative">
                   <div className="w-32 h-32 rounded-full bg-gradient-to-br from-orange-400 to-orange-600 p-1 shadow-2xl">
                     <Avatar className="w-full h-full border-4 border-white shadow-xl">
+                      {player.profilePictureUrl && (
+                        <AvatarImage 
+                          src={player.profilePictureUrl} 
+                          alt={player.playerName}
+                          className="object-cover"
+                        />
+                      )}
                       <AvatarFallback className="bg-gradient-to-br from-orange-200 to-orange-300 text-orange-800 font-bold text-2xl">
                         {getPlayerInitials(player.playerName)}
                       </AvatarFallback>
@@ -130,6 +138,13 @@ export default function CourtArena() {
                 <div className="relative">
                   <div className="w-32 h-32 rounded-full bg-gradient-to-br from-orange-400 to-orange-600 p-1 shadow-2xl">
                     <Avatar className="w-full h-full border-4 border-white shadow-xl">
+                      {player.profilePictureUrl && (
+                        <AvatarImage 
+                          src={player.profilePictureUrl} 
+                          alt={player.playerName}
+                          className="object-cover"
+                        />
+                      )}
                       <AvatarFallback className="bg-gradient-to-br from-orange-200 to-orange-300 text-orange-800 font-bold text-2xl">
                         {getPlayerInitials(player.playerName)}
                       </AvatarFallback>

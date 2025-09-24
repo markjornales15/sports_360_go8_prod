@@ -501,6 +501,11 @@ export class DatabaseStorage implements IStorage {
         id: openPlayPlayers.id,
         playerName: openPlayPlayers.playerName,
         email: sql<string>`COALESCE(${registeredPlayers.email}, 'guest@court.com')`.as('email'),
+        profilePictureUrl: sql<string>`CASE 
+          WHEN ${registeredPlayers.profilePictureUrl} IS NOT NULL 
+          THEN CONCAT('/api/objects/uploads/', SUBSTRING(${registeredPlayers.profilePictureUrl} FROM '[^/]*$'))
+          ELSE NULL 
+        END`.as('profilePictureUrl'),
       })
       .from(openPlayPlayers)
       .leftJoin(registeredPlayers, eq(openPlayPlayers.registeredPlayerId, registeredPlayers.id))
