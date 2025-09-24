@@ -253,6 +253,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get Open Play bookings with players for screenplay view (must be before /:id route)
+  app.get("/api/bookings/open-play-with-players", requireAuth, async (req, res) => {
+    try {
+      console.log("📋 GET /api/bookings/open-play-with-players - Starting request");
+      const bookingsWithPlayers = await storage.getOpenPlayBookingsWithPlayers();
+      console.log("📋 Found bookings:", bookingsWithPlayers.length);
+      res.json(bookingsWithPlayers);
+    } catch (error) {
+      console.error("📋 Get open play bookings with players error:", error);
+      res.status(500).json({ error: "Failed to get bookings with players" });
+    }
+  });
+
   app.get("/api/bookings/:id", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
@@ -402,9 +415,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Serve profile pictures and uploaded objects using existing ObjectStorageService
   app.get("/api/objects/:bucket/:id", async (req, res) => {
-    console.log(`🖼️ IMAGE REQUEST: /api/objects/${bucket}/${id}`);
     try {
       const { bucket, id } = req.params;
+      console.log(`🖼️ IMAGE REQUEST: /api/objects/${bucket}/${id}`);
       
       // Security: Only allow uploads bucket for now
       if (bucket !== 'uploads') {
@@ -681,19 +694,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get Open Play bookings with players for screenplay view  
-  app.get("/api/bookings/open-play-with-players", async (req, res) => {
-    try {
-      const bookingsWithPlayers = await storage.getOpenPlayBookingsWithPlayers();
-      res.json(bookingsWithPlayers);
-    } catch (error) {
-      console.error("Get open play bookings with players error:", error);
-      res.status(500).json({ error: "Failed to get bookings with players" });
-    }
-  });
-
   // Get current players in-game for a specific court (Queue Management)
-  app.get("/api/courts/:courtId/queue", async (req, res) => {
+  app.get("/api/courts/:courtId/queue", requireAuth, async (req, res) => {
     try {
       const { courtId } = req.params;
       const queueData = await storage.getCourtQueueData(courtId);
