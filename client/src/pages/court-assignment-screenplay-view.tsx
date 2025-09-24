@@ -20,7 +20,7 @@ interface BookingWithPlayers extends Booking {
 
 export default function CourtAssignmentScreenplayView() {
   // Fetch active Open Play sessions and their players
-  const { data: bookings, isLoading } = useQuery<BookingWithPlayers[]>({
+  const { data: bookings, isLoading, isError, error } = useQuery<BookingWithPlayers[]>({
     queryKey: ["/api/bookings/open-play-with-players"],
   });
 
@@ -35,6 +35,31 @@ export default function CourtAssignmentScreenplayView() {
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
           <p className="text-muted-foreground">Loading screenplay...</p>
         </div>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Card className="max-w-md">
+          <CardContent className="p-8 text-center">
+            <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
+              <span className="text-destructive text-xl">⚠</span>
+            </div>
+            <h3 className="text-lg font-medium mb-2">Error Loading Screenplay</h3>
+            <p className="text-muted-foreground mb-4">
+              Failed to load court assignment data. Please try refreshing the page.
+            </p>
+            <Button 
+              onClick={() => window.location.reload()} 
+              variant="outline"
+              data-testid="button-reload-screenplay"
+            >
+              Refresh Page
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }

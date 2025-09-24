@@ -681,6 +681,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get Open Play bookings with players for screenplay view  
+  app.get("/api/bookings/open-play-with-players", async (req, res) => {
+    try {
+      const bookingsWithPlayers = await storage.getOpenPlayBookingsWithPlayers();
+      res.json(bookingsWithPlayers);
+    } catch (error) {
+      console.error("Get open play bookings with players error:", error);
+      res.status(500).json({ error: "Failed to get bookings with players" });
+    }
+  });
+
   // Player registration for sessions
   app.post("/api/registrations", async (req, res) => {
     try {

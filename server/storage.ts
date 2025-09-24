@@ -56,6 +56,9 @@ export interface IStorage {
   // Enhanced registration methods
   getTotalPlayerCountByBooking(bookingId: string): Promise<number>;
   isPlayerRegisteredForBooking(playerId: string, bookingId: string): Promise<boolean>;
+  
+  // Court Assignment Screenplay methods
+  getOpenPlayBookingsWithPlayers(): Promise<any[]>;
 }
 
 // MemStorage class removed - using DatabaseStorage with PostgreSQL
@@ -438,6 +441,53 @@ export class DatabaseStorage implements IStorage {
       ));
     
     return adminAddedPlayers.length > 0;
+  }
+
+  // Get Open Play bookings with their associated players for screenplay view
+  async getOpenPlayBookingsWithPlayers(): Promise<any[]> {
+    // Get all Open Play bookings that are active
+    const activeBookings = await db
+      .select()
+      .from(bookings)
+      .where(and(
+        eq(bookings.rentalType, "Open Play"),
+        eq(bookings.status, "active")
+      ));
+
+    // For each booking, get both registered players and admin-added players
+    const bookingsWithPlayers = await Promise.all(
+      activeBookings.map(async (booking: Booking) => {
+        // Get registered players through playerRegistrations
+        const registeredPlayersData = await db
+          .select({
+            id: registeredPlayers.id,
+            playerName: registeredPlayers.playerName,
+            email: registeredPlayers.email,
+          })
+          .from(playerRegistrations)
+          .innerJoin(registeredPlayers, eq(playerRegistrations.registeredPlayerId, registeredPlayers.id))
+          .where(eq(playerRegistrations.bookingId, booking.id));
+
+        // Get admin-added players from openPlayPlayers
+        const adminAddedPlayersData = await db
+          .select({
+            id: openPlayPlayers.id,
+            playerName: openPlayPlayers.playerName,
+            email: sql<string>`COALESCE(${registeredPlayers.email}, 'N/A')`.as('email'),
+          })
+          .from(openPlayPlayers)
+          .leftJoin(registeredPlayers, eq(openPlayPlayers.registeredPlayerId, registeredPlayers.id))
+          .where(eq(openPlayPlayers.bookingId, booking.id));
+
+        return {
+          ...booking,
+          registeredPlayers: registeredPlayersData,
+          adminAddedPlayers: adminAddedPlayersData,
+        };
+      })
+    );
+
+    return bookingsWithPlayers;
   }
 }
 
