@@ -1,4 +1,4 @@
-import { Calendar, Home, Users, Activity, BarChart3 } from "lucide-react";
+import { Calendar, Home, Users, Activity, BarChart3, FileText } from "lucide-react";
 import { useLocation } from "wouter";
 
 import {
@@ -28,6 +28,13 @@ const items = [
     icon: Activity,
     description: "Manage open play sessions",
     testId: "nav-open-play",
+  },
+  {
+    title: "Court Assignment Screenplay",
+    url: "/court-assignment-screenplay",
+    icon: FileText,
+    description: "View court assignment screenplay",
+    testId: "nav-court-assignment-screenplay",
   },
   {
     title: "User Management",
