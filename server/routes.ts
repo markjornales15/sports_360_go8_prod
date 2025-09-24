@@ -692,6 +692,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get current players in-game for a specific court (Queue Management)
+  app.get("/api/courts/:courtId/queue", async (req, res) => {
+    try {
+      const { courtId } = req.params;
+      const queueData = await storage.getCourtQueueData(courtId);
+      res.json(queueData);
+    } catch (error) {
+      console.error("Get court queue data error:", error);
+      res.status(500).json({ error: "Failed to get court queue data" });
+    }
+  });
+
   // Player registration for sessions
   app.post("/api/registrations", async (req, res) => {
     try {

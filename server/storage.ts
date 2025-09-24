@@ -59,6 +59,9 @@ export interface IStorage {
   
   // Court Assignment Screenplay methods
   getOpenPlayBookingsWithPlayers(): Promise<any[]>;
+  
+  // Queue Management methods
+  getCourtQueueData(courtId: string): Promise<any>;
 }
 
 // MemStorage class removed - using DatabaseStorage with PostgreSQL
@@ -488,6 +491,33 @@ export class DatabaseStorage implements IStorage {
     );
 
     return bookingsWithPlayers;
+  }
+
+  // Get current players in-game for a specific court (Queue Management)
+  async getCourtQueueData(courtId: string): Promise<any> {
+    // Get players with status "In-Game" for the specific court
+    const inGamePlayers = await db
+      .select({
+        id: openPlayPlayers.id,
+        playerName: openPlayPlayers.playerName,
+        email: sql<string>`COALESCE(${registeredPlayers.email}, 'guest@court.com')`.as('email'),
+      })
+      .from(openPlayPlayers)
+      .leftJoin(registeredPlayers, eq(openPlayPlayers.registeredPlayerId, registeredPlayers.id))
+      .where(and(
+        eq(openPlayPlayers.status, "In-Game"),
+        eq(openPlayPlayers.courtAssignment, courtId)
+      ));
+
+    // Organize players into teams (first 2 = Team 1, next 2 = Team 2)
+    const team1 = inGamePlayers.slice(0, 2);
+    const team2 = inGamePlayers.slice(2, 4);
+
+    return {
+      courtName: courtId,
+      team1,
+      team2,
+    };
   }
 }
 
