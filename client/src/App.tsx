@@ -17,6 +17,7 @@ import OpenPlayDetails from "@/pages/open-play-details";
 import CourtAssignmentScreenplay from "@/pages/court-assignment-screenplay";
 import CourtAssignmentScreenplayView from "@/pages/court-assignment-screenplay-view";
 import QueueManagement from "@/pages/queue-management";
+import CourtArena from "@/pages/court-arena";
 import Login from "@/pages/login";
 import PlayerRegistration from "@/pages/player-registration";
 import PlayerLogin from "@/pages/player-login";
@@ -129,6 +130,7 @@ function Router() {
                   <Route path="/court-assignment-screenplay" component={CourtAssignmentScreenplay} />
                   <Route path="/court-assignment-screenplay-view" component={CourtAssignmentScreenplayView} />
                   <Route path="/queue-management/:courtId" component={QueueManagement} />
+                  <Route path="/court-arena/:courtName" component={CourtArena} />
                   <Route component={NotFound} />
                 </Switch>
               </div>
