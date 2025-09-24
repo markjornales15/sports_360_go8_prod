@@ -66,7 +66,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
-import { Calendar, Users, ArrowLeft, X } from "lucide-react";
+import { Calendar, Users, ArrowLeft, X, FileText } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Booking, OpenPlayPlayer, InsertOpenPlayPlayer } from "@shared/schema";
 
@@ -2039,6 +2039,19 @@ function OpenPlayDetailsContent() {
                             data-testid={`button-auto-match-${court.toLowerCase().replace(' ', '-')}`}
                           >
                             Auto Match
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="secondary"
+                            className="text-xs flex items-center gap-1"
+                            onClick={() => {
+                              const url = `/court-arena/${encodeURIComponent(court)}`;
+                              window.open(url, `court-arena-${court.replace(' ', '-')}`, 'width=1200,height=800,scrollbars=yes,resizable=yes');
+                            }}
+                            data-testid={`button-screenplay-${court.toLowerCase().replace(' ', '-')}`}
+                          >
+                            <FileText className="h-3 w-3" />
+                            Screenplay
                           </Button>
                           {/* Show START GAME or END GAME based on court-specific player status */}
                           {(() => {
