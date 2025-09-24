@@ -1,6 +1,7 @@
 import { useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 
 interface CourtPlayer {
   id: string;
@@ -20,7 +21,7 @@ export default function CourtArena() {
   
   // Fetch players for the court
   const { data: courtData, isLoading, isError } = useQuery<CourtQueueData>({
-    queryKey: ["/api/courts", courtName, "queue"],
+    queryKey: [`/api/courts/${encodeURIComponent(courtName)}/queue`],
   });
 
   const getPlayerInitials = (name: string) => {
@@ -38,7 +39,19 @@ export default function CourtArena() {
   if (isError || !courtData) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-orange-900 via-orange-800 to-orange-900 flex items-center justify-center">
-        <div className="text-white text-xl">Failed to load court data</div>
+        <div className="text-center text-white p-8">
+          <div className="text-2xl font-bold mb-4">Arena Access Error</div>
+          <div className="text-lg mb-4">Failed to load court data</div>
+          <div className="text-sm opacity-80 mb-6">
+            This may be due to authentication issues. Please ensure you're logged in as an admin.
+          </div>
+          <Button 
+            onClick={() => window.location.href = '/admin'}
+            className="bg-white text-orange-900 hover:bg-orange-100"
+          >
+            Return to Admin Panel
+          </Button>
+        </div>
       </div>
     );
   }
