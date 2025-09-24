@@ -14,6 +14,7 @@ import Home from "@/pages/home";
 import UserManagement from "@/pages/user-management";
 import OpenPlayManagement from "@/pages/open-play-management";
 import OpenPlayDetails from "@/pages/open-play-details";
+import CourtAssignmentScreenplay from "@/pages/court-assignment-screenplay";
 import Login from "@/pages/login";
 import PlayerRegistration from "@/pages/player-registration";
 import PlayerLogin from "@/pages/player-login";
@@ -123,6 +124,7 @@ function Router() {
                   <Route path="/users" component={UserManagement} />
                   <Route path="/open-play/:id" component={OpenPlayDetails} />
                   <Route path="/open-play" component={OpenPlayManagement} />
+                  <Route path="/court-assignment-screenplay" component={CourtAssignmentScreenplay} />
                   <Route component={NotFound} />
                 </Switch>
               </div>
